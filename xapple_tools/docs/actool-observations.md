@@ -74,6 +74,21 @@ Little-endian. Observed shape:
 - Tagged sections (`MLEC`, `dmp2`, `KCBC`, `bvx2`, `KLNI`, `SISM`) carry
   metadata and compressed payloads; `dmp2` is Apple's deepmap2 image codec.
 
+## Writer experiments
+
+- A `BOMStore` rewritten by our Rust `BomBuilder` (same blocks, trees and
+  vars) is accepted by macOS `assetutil --info`, which lists the asset and the
+  key format field names. The B+ tree writer is therefore compatible with
+  Apple's reader.
+- `CARHEADER` is almost entirely informational: zeroing every field except the
+  `RATC` magic and the rendition count (offset 16) still produces an archive
+  `assetutil` reads. `Platform`/`PlatformVersion` in its report come from
+  elsewhere, not from the header.
+- `assetutil --info` names the eight key fields:
+  `kCRThemeAppearanceName`, `kCRThemeLocalizationName`, `kCRThemeElementName`,
+  `kCRThemePartName`, `kCRThemeSizeName`, `kCRThemeIdentifierName`,
+  `kCRThemeLayerName`, `kCRThemeScaleName`.
+
 ## Open questions
 
 - Exact `KEYFORMAT` field widths and how key blocks are serialized.
