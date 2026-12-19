@@ -69,7 +69,16 @@ pub struct Rendition {
     pub strings: Vec<String>,
     /// SHA-256 of the complete record, hex encoded.
     pub digest: String,
+    /// Bitmap width in pixels (0 for non-bitmap records).
+    pub width: u32,
+    /// Bitmap height in pixels (0 for non-bitmap records).
+    pub height: u32,
+    /// Scale in hundredths (100 = 1x, 200 = 2x; 0 for non-bitmap records).
+    pub scale: u32,
+    /// Pixel format four-character code (`BGRA`, ...) when the record has one.
+    pub pixel_format: Option<String>,
 }
+
 
 /// Errors produced while reading or writing BOM archives.
 #[derive(Debug, PartialEq, Eq)]
@@ -110,6 +119,11 @@ fn be32(bytes: &[u8], offset: usize) -> Result<u32, BomError> {
     let end = offset.checked_add(4).ok_or(BomError::Truncated("u32"))?;
     let slice = bytes.get(offset..end).ok_or(BomError::Truncated("u32"))?;
     Ok(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
+}
+
+fn le32(bytes: &[u8], offset: usize) -> Option<u32> {
+    let slice = bytes.get(offset..offset + 4)?;
+    Some(u32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
 }
 
 fn checked_range<'a>(
@@ -239,11 +253,23 @@ impl BomStore {
             } else {
                 0
             };
+            // Bitmap records: version, aux, height, width, scale*100, format.
+            let height = le32(payload, 12).unwrap_or(0);
+            let width = le32(payload, 16).unwrap_or(0);
+            let scale = le32(payload, 20).unwrap_or(0);
+            let pixel_format = payload
+                .get(24..28)
+                .filter(|tag| tag.iter().all(|byte| byte.is_ascii_graphic()))
+                .map(|tag| String::from_utf8_lossy(tag).into_owned());
             out.push(Rendition {
                 block: index,
                 version,
                 strings: printable_strings(payload),
                 digest: hex_digest(payload),
+                width,
+                height,
+                scale,
+                pixel_format,
             });
         }
         out
@@ -364,9 +390,13 @@ impl BomStore {
         }
         for rendition in self.renditions() {
             out.push_str(&format!(
-                "rendition block {} version {} sha256 {} strings {}\n",
+                "rendition block {} version {} size {}x{} scale {} format {} sha256 {} strings {}\n",
                 rendition.block,
                 rendition.version,
+                rendition.width,
+                rendition.height,
+                rendition.scale,
+                rendition.pixel_format.as_deref().unwrap_or("-"),
                 rendition.digest,
                 rendition.strings.join(",")
             ));
@@ -460,7 +490,15 @@ fn parse_vars(vars: &[u8], block_count: usize) -> Result<Vec<(String, u32)>, Bom
 pub fn write(version: u32, blocks: &[Vec<u8>], vars: &[(String, u32)]) -> Vec<u8> {
     let mut payload = vec![0u8; FIRST_BLOCK_OFFSET as usize];
     let mut table = Vec::with_capacity(blocks.len());
-    for block in blocks {
+    for (index, block) in blocks.iter().enumerate() {
+        if index == 0 && block.is_empty() {
+            // Block 0 is always a null entry in CoreUI archives.
+            table.push(BomBlock {
+                address: 0,
+                length: 0,
+            });
+            continue;
+        }
         while payload.len() as u32 % BLOCK_ALIGNMENT != 0 {
             payload.push(0);
         }
@@ -501,6 +539,94 @@ pub fn write(version: u32, blocks: &[Vec<u8>], vars: &[(String, u32)]) -> Vec<u8
     header.extend_from_slice(&(vars_bytes.len() as u32).to_be_bytes());
     payload[..HEADER_SIZE].copy_from_slice(&header);
     payload
+}
+
+/// Incrementally builds a BOM archive with blocks, named trees and vars.
+#[derive(Debug)]
+pub struct BomBuilder {
+    version: u32,
+    blocks: Vec<Vec<u8>>,
+    vars: Vec<(String, u32)>,
+}
+
+impl Default for BomBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl BomBuilder {
+    /// Creates a builder with the null block 0.
+    pub fn new() -> Self {
+        Self {
+            version: 1,
+            blocks: vec![Vec::new()],
+            vars: Vec::new(),
+        }
+    }
+
+    /// Appends a block and returns its block id.
+    pub fn add_block(&mut self, payload: Vec<u8>) -> u32 {
+        let id = self.blocks.len() as u32;
+        self.blocks.push(payload);
+        id
+    }
+
+    /// Maps a variable name to a block.
+    pub fn add_var(&mut self, name: &str, block: u32) {
+        self.vars.push((name.to_string(), block));
+    }
+
+    /// Writes a single-leaf B+ tree and registers it as a var. Returns the
+    /// descriptor block id.
+    pub fn add_tree(&mut self, name: &str, entries: &[TreeEntry], inline_keys: bool) -> u32 {
+        let mut node = Vec::with_capacity(12 + entries.len() * 8);
+        node.extend_from_slice(&1u16.to_be_bytes()); // is_leaf
+        node.extend_from_slice(&(entries.len() as u16).to_be_bytes());
+        node.extend_from_slice(&0u32.to_be_bytes()); // forward
+        node.extend_from_slice(&0u32.to_be_bytes()); // backward
+        for entry in entries {
+            node.extend_from_slice(&entry.value.to_be_bytes());
+            node.extend_from_slice(&entry.key.to_be_bytes());
+        }
+        let node_id = self.add_block(node);
+
+        let mut descriptor = Vec::with_capacity(29);
+        descriptor.extend_from_slice(b"tree");
+        descriptor.extend_from_slice(&1u32.to_be_bytes()); // version
+        descriptor.extend_from_slice(&node_id.to_be_bytes()); // root node
+        descriptor.extend_from_slice(&4096u32.to_be_bytes()); // node size
+        descriptor.extend_from_slice(&(entries.len() as u32).to_be_bytes());
+        descriptor.push(if inline_keys { 1 } else { 0 });
+        descriptor.extend_from_slice(
+            &(if inline_keys { 0u32 } else { u32::MAX }).to_be_bytes(),
+        );
+        descriptor.extend_from_slice(&0u32.to_be_bytes());
+        let descriptor_id = self.add_block(descriptor);
+        self.add_var(name, descriptor_id);
+        descriptor_id
+    }
+
+    /// Serializes the archive.
+    pub fn build(&self) -> Vec<u8> {
+        write(self.version, &self.blocks, &self.vars)
+    }
+}
+
+impl BomStore {
+    /// Rewrites this archive through [`BomBuilder`], preserving block ids,
+    /// payloads and vars. Useful to validate the writer against files
+    /// produced by Apple's tools.
+    pub fn rebuild(&self) -> Vec<u8> {
+        let mut builder = BomBuilder::new();
+        for index in 1..self.blocks.len() as u32 {
+            builder.add_block(self.block(index).unwrap_or(b"").to_vec());
+        }
+        for (name, block) in &self.vars {
+            builder.add_var(name, *block);
+        }
+        builder.build()
+    }
 }
 
 #[cfg(test)]
@@ -632,11 +758,90 @@ mod tree_tests {
     }
 
     #[test]
+    fn rebuild_preserves_blocks_and_vars() {
+        let Some(store) = fixture("images") else {
+            return;
+        };
+        let rebuilt = store.rebuild();
+        let reparsed = BomStore::parse(&rebuilt).expect("parse rebuilt archive");
+        assert_eq!(reparsed.vars(), store.vars());
+        for index in 1..store.blocks().len() as u32 {
+            assert_eq!(reparsed.block(index), store.block(index), "block {index}");
+        }
+        let original = store.tree("RENDITIONS").expect("original RENDITIONS");
+        let rewritten = reparsed.tree("RENDITIONS").expect("rewritten RENDITIONS");
+        assert_eq!(rewritten.entries, original.entries);
+    }
+
+    #[test]
     fn bitmap_keys_are_inline() {
         let Some(store) = fixture("images") else {
             return;
         };
         let tree = store.tree("BITMAPKEYS").expect("BITMAPKEYS tree");
         assert_eq!(tree.flags, 1, "{tree:?}");
+    }
+
+    #[test]
+    fn bitmap_dimensions_are_decoded() {
+        let Some(store) = fixture("scales") else {
+            return;
+        };
+        let mut sizes: Vec<(u32, u32, u32)> = store
+            .renditions()
+            .iter()
+            .map(|rendition| (rendition.width, rendition.height, rendition.scale))
+            .collect();
+        sizes.sort();
+        assert_eq!(sizes, vec![(4, 4, 100), (8, 8, 200)]);
+        assert!(store
+            .renditions()
+            .iter()
+            .all(|rendition| rendition.pixel_format.as_deref() == Some("BGRA")));
+    }
+
+    #[test]
+    fn builder_writes_parseable_trees() {
+        let mut builder = BomBuilder::new();
+        let payload = builder.add_block(b"hello".to_vec());
+        builder.add_tree(
+            "RENDITIONS",
+            &[
+                TreeEntry {
+                    value: payload,
+                    key: 7,
+                },
+                TreeEntry { value: 1, key: 9 },
+            ],
+            false,
+        );
+        builder.add_tree(
+            "BITMAPKEYS",
+            &[TreeEntry { value: 2, key: 0xdead }],
+            true,
+        );
+
+        let bytes = builder.build();
+        let store = BomStore::parse(&bytes).expect("parse built archive");
+        let renditions = store.tree("RENDITIONS").expect("RENDITIONS");
+        assert_eq!(renditions.path_count, 2);
+        assert_eq!(renditions.flags, 0);
+        assert_eq!(
+            renditions.entries,
+            vec![
+                TreeEntry {
+                    value: payload,
+                    key: 7
+                },
+                TreeEntry { value: 1, key: 9 },
+            ]
+        );
+        for entry in &renditions.entries {
+            assert!(store.block(entry.value).is_some());
+        }
+        let bitmap = store.tree("BITMAPKEYS").expect("BITMAPKEYS");
+        assert_eq!(bitmap.flags, 1);
+        assert_eq!(bitmap.entries[0].key, 0xdead);
+        assert_eq!(store.blocks()[0], BomBlock { address: 0, length: 0 });
     }
 }
