@@ -7,20 +7,28 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-fixtures=(
-  simple
-)
+repo="$(cd "$root/.." && pwd)"
 
-for fixture in "${fixtures[@]}"; do
-  src="$root/fixtures/actool/$fixture/$(ls "$root/fixtures/actool/$fixture" | grep -v expected | head -1)"
-  dest="$root/fixtures/actool/$fixture/expected"
+record() {
+  local name="$1" src="$2"
+  shift 2
+  local dest="$root/fixtures/actool/$name/expected"
   rm -rf "$dest"
   mkdir -p "$dest"
-  xcrun --sdk macosx actool "$src" \
+  xcrun --sdk macosx actool "$repo/$src" \
     --compile "$dest" \
     --platform macosx \
     --minimum-deployment-target 14.0 \
-    --output-partial-info-plist "$dest/partial.plist" >/dev/null
+    --output-partial-info-plist "$dest/partial.plist" \
+    "$@" >/dev/null
   (cd "$dest" && shasum -a 256 Assets.car partial.plist > SHA256)
-  echo "recorded $fixture -> $dest"
-done
+  echo "recorded $name -> $dest"
+}
+
+record simple   xapple_tools/fixtures/actool/simple/Simple.xcassets
+record images   examples/macos_app_resources/Images.xcassets
+record scales   examples/macos_app_resources/ImagesScales.xcassets
+record colors   examples/macos_app_resources/Colors.xcassets
+record appicon  examples/macos_app_resources/AppIcons.xcassets \
+  --app-icon AppIcon --include-all-app-icons
+record appearances examples/macos_app_resources/Appearances.xcassets
