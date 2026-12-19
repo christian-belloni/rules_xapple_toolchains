@@ -618,9 +618,19 @@ impl BomStore {
     /// payloads and vars. Useful to validate the writer against files
     /// produced by Apple's tools.
     pub fn rebuild(&self) -> Vec<u8> {
+        self.rebuild_with_overrides(&[])
+    }
+
+    /// Like [`BomStore::rebuild`], replacing the payloads of the given blocks.
+    pub fn rebuild_with_overrides(&self, overrides: &[(u32, Vec<u8>)]) -> Vec<u8> {
         let mut builder = BomBuilder::new();
         for index in 1..self.blocks.len() as u32 {
-            builder.add_block(self.block(index).unwrap_or(b"").to_vec());
+            let payload = overrides
+                .iter()
+                .find(|(block, _)| *block == index)
+                .map(|(_, payload)| payload.clone())
+                .unwrap_or_else(|| self.block(index).unwrap_or(b"").to_vec());
+            builder.add_block(payload);
         }
         for (name, block) in &self.vars {
             builder.add_var(name, *block);
