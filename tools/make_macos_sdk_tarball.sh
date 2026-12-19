@@ -1,0 +1,89 @@
+#!/bin/bash
+# Packages a portable, self-hostable macOS SDK tarball from a local Xcode.
+#
+# This is the only step that needs a Mac. The resulting archive is consumed on
+# any host through hermetic-llvm's osx.from_archive(...) tag, for example:
+#
+#   osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+#   osx.from_archive(
+#       urls = ["https://example.invalid/MacOSX.sdk.tar.gz"],
+#       sha256 = "<printed by this script>",
+#       strip_prefix = "MacOSX.sdk",
+#       type = "tar.gz",
+#   )
+#   use_repo(osx, "macos_sdk")
+#
+# Apple's SDK license does not allow redistribution: host the archive yourself.
+set -euo pipefail
+
+platform="macosx"
+output=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --platform) platform="$2"; shift ;;
+    --output) output="$2"; shift ;;
+    *) echo "unknown argument: $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+sdk_path=$(xcrun --sdk "$platform" --show-sdk-path)
+sdk_dir=$(cd "$sdk_path" && pwd -P)
+sdk_name=$(basename "$sdk_dir")
+parent_dir=$(dirname "$sdk_dir")
+
+if [[ -z "$output" ]]; then
+  output="$PWD/dist/${sdk_name}.tar.gz"
+fi
+mkdir -p "$(dirname "$output")"
+
+sdk_version=$(xcrun --sdk "$platform" --show-sdk-version)
+sdk_build=$(xcrun --sdk "$platform" --show-sdk-build-version 2>/dev/null || true)
+xcode_version=$(xcodebuild -version 2>/dev/null | head -1 | cut -d' ' -f2 || true)
+
+echo "Packaging $sdk_dir" >&2
+
+# Deterministic ordering and ownership. Extended attributes (resource forks)
+# are dropped so Linux extraction sees a plain POSIX tree; symlinks inside the
+# SDK are relative and preserved.
+(
+  cd "$parent_dir"
+  find "$sdk_name" -print | LC_ALL=C sort | \
+    COPYFILE_DISABLE=1 tar \
+      --format=pax \
+      --uid 0 --gid 0 --uname root --gname wheel \
+      --exclude '*.DS_Store' \
+      -cf - -T -
+) | gzip -9 > "$output"
+
+sha256=$(shasum -a 256 "$output" | cut -d' ' -f1)
+
+manifest="${output%.tar.gz}.manifest.json"
+cat > "$manifest" <<EOF
+{
+  "archive": "$(basename "$output")",
+  "platform": "$platform",
+  "sdk_name": "$sdk_name",
+  "sdk_version": "$sdk_version",
+  "sdk_build_version": "$sdk_build",
+  "sha256": "$sha256",
+  "strip_prefix": "$sdk_name",
+  "xcode_version": "$xcode_version"
+}
+EOF
+
+echo "archive:  $output" >&2
+echo "manifest: $manifest" >&2
+echo "sha256:   $sha256" >&2
+echo "" >&2
+echo "MODULE.bazel snippet:" >&2
+cat >&2 <<EOF
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.from_archive(
+    urls = ["file://$(cd "$(dirname "$output")" && pwd)/$(basename "$output")"],
+    sha256 = "$sha256",
+    strip_prefix = "$sdk_name",
+    type = "tar.gz",
+)
+use_repo(osx, "macos_sdk")
+EOF

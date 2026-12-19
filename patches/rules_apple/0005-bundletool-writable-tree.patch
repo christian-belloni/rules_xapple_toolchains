@@ -1,0 +1,50 @@
+--- a/tools/bundletool/bundletool_experimental.py
++++ b/tools/bundletool/bundletool_experimental.py
+@@ -118,6 +118,11 @@
+     ValueError.__init__(self, INVALID_BUNDLE_PATH_MSG_TEMPLATE % dest)
+ 
+ 
++def _on_rm_error(func, path, exc_info):
++  os.chmod(path, 0o755)
++  func(path)
++
++
+ class BundleSymlinkError(ValueError):
+   """Raised when a bundle symlink target escapes the bundle root."""
+ 
+@@ -158,9 +163,19 @@
+     bundle_merge_files = self._control.get('bundle_merge_files', [])
+     bundle_merge_zips = self._control.get('bundle_merge_zips', [])
+ 
+-    # Clear the output directory if it already exists.
++    # Clear the output directory if it already exists. Remote executors may
++    # stage the output tree read-only, so restore write permissions first.
+     if os.path.exists(output_path):
+-      shutil.rmtree(output_path)
++      # Remote executors may stage the output tree as a pre-created empty
++      # directory on a read-only lower layer. Its parent cannot be modified,
++      # but the directory itself is writable, so clear its contents instead
++      # of removing it.
++      for entry in os.listdir(output_path):
++        entry_path = os.path.join(output_path, entry)
++        if os.path.isdir(entry_path) and not os.path.islink(entry_path):
++          shutil.rmtree(entry_path, onerror=_on_rm_error)
++        else:
++          os.remove(entry_path)
+     self._makedirs_safely(output_path)
+     self._bundle_root_real = os.path.realpath(output_path)
+ 
+@@ -174,7 +189,12 @@
+     for s in self._control.get('bundle_symlinks', []):
+       self._write_symlink(s['dest'], s['target'], output_path)
+ 
+-    os.chmod(output_path, 0o755)
++    try:
++      os.chmod(output_path, 0o755)
++    except OSError:
++      # The output directory can live on a read-only lower layer; its mode
++      # does not affect the bundled files.
++      pass
+ 
+     post_processor = self._control.get('post_processor')
+     if post_processor:

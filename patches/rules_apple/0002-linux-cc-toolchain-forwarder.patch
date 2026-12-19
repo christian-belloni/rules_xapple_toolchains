@@ -1,0 +1,10 @@
+--- a/apple/BUILD
++++ b/apple/BUILD
+@@ -301,7 +301,6 @@
+ 
+ cc_toolchain_forwarder(
+     name = "default_cc_toolchain_forwarder",
+-    exec_compatible_with = ["@platforms//os:macos"],
+ )
+ 
+ # Consumed by bazel tests.

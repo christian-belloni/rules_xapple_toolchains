@@ -1,0 +1,129 @@
+# rules_xapple_toolchains
+
+Bazel toolchains for cross-compiling and bundling Apple targets from a
+non-Apple host (Linux), built on top of
+[hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) and
+[rules_apple](https://github.com/bazelbuild/rules_apple).
+
+The goal is that a `macos_application` (and later `ios_application`) can be
+built without a Mac. A Mac is only needed to produce a portable,
+self-hostable SDK tarball when you want to pin a specific Xcode SDK instead of
+hermetic-llvm's default Apple CDN download.
+
+## Status
+
+- `macos_application` builds end to end on a Linux executor (validated through
+  [actiond](https://github.com/hermeticbuild/actiond)).
+- The resulting `.app` matches a native rules_apple build except for the code
+  signature (signing is not implemented yet) and Xcode/SDK metadata fields in
+  `Info.plist`.
+- Signing is intentionally deferred; `//toolchains` swaps rules_apple's
+  codesigning tool for a no-op that reports what it would have signed.
+
+## Setup
+
+```starlark
+# MODULE.bazel
+bazel_dep(name = "rules_xapple_toolchains", version = "0.1.0")
+
+register_toolchains(
+    "@rules_xapple_toolchains//toolchains:mac_tools_linux",
+    "@rules_xapple_toolchains//toolchains:linux_test_toolchain",
+)
+```
+
+```text
+# .bazelrc
+build:macos --platforms=//platforms:macos_arm64
+build:macos --apple_platform_type=macos
+build:macos --macos_cpus=arm64
+build:macos --@apple_support//platforms:macos_arm64_platform=//platforms:macos_arm64
+build:macos --@rules_apple//apple/build_settings:use_tree_artifacts_outputs=True
+```
+
+```starlark
+# BUILD
+load("@rules_apple//apple:macos.bzl", "macos_application")
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
+cc_library(name = "main", srcs = ["main.c"])
+
+macos_application(
+    name = "HelloApp",
+    bundle_id = "com.example.hello",
+    infoplists = ["Info.plist"],
+    minimum_os_version = "14.0",
+    deps = [":main"],
+)
+```
+
+Build:
+
+```sh
+bazel build --config=macos //examples/macos_app:HelloApp
+```
+
+## The SDK tarball (the only Mac-only step)
+
+`tools/make_macos_sdk_tarball.sh` packages the host Xcode's macOS SDK into a
+deterministic, self-hostable archive and prints the matching
+`osx.from_archive(...)` snippet for hermetic-llvm. The archive contains only
+Apple SDK content: it must be hosted privately, as Apple's license does not
+allow redistribution.
+
+```sh
+tools/make_macos_sdk_tarball.sh --output dist/MacOSX.sdk.tar.gz
+```
+
+By default hermetic-llvm downloads the macOS SDK from Apple's CDN, so no Mac
+is involved at all unless you want a specific Xcode SDK.
+
+## Design
+
+- `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
+  forwards the portable Python tools from rules_apple's own toolchain and
+  overrides the Xcode-bound tools:
+  - `codesigningtool`: a no-op placeholder until signing is implemented.
+  - `environment_plist_tool`: generates the bundle environment plist from the
+    platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
+- The cc toolchain comes from hermetic-llvm (hermetic clang, `ld64.lld` and
+  an SDK sysroot); Swift uses rules_swift.
+- Apple targets are described by `//platforms`, which combine
+  hermetic-llvm's target constraints with apple_support's Apple constraints.
+
+## Patches
+
+Patches are applied with `single_version_override` and are listed in
+`MODULE.bazel`:
+
+| Module | Patch | Why |
+| --- | --- | --- |
+| `llvm` | `patches/llvm/0001-resource-directory-placeholder.patch` | actiond drops empty tree artifacts; stage a marker in the macOS resource directory |
+| `rules_apple` | `0001-linux-execution.patch` | public toolchain types, move macOS exec constraints to toolchain declarations |
+| `rules_apple` | `0002-linux-cc-toolchain-forwarder.patch` | the default cc toolchain forwarder is not macOS-only |
+| `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes plists with `plistlib`, falling back to `plutil` |
+| `rules_apple` | `0004-cpp-link-for-objc-executable.patch` | link through C++ variables; hermetic-llvm has no library expansion for `objc-executable` |
+| `rules_apple` | `0005-bundletool-writable-tree.patch` | reuse a pre-created read-only output tree instead of removing it |
+| `rules_apple` | `0006-no-sandbox-only-for-signing.patch` | drop `no-sandbox` (only needed for keychain access) |
+| `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
+
+## Testing
+
+```sh
+bazel test --config=actiond --config=macos --strategy=TestRunner=local //...
+```
+
+`--strategy=TestRunner=local` is needed because Bazel's test wrapper is a
+shell script that needs a full Unix userland (`sed`, `awk`, `tr`), which
+actiond's minimal VM does not provide. The test targets themselves still
+inspect artifacts built through actiond.
+
+## Known limitations
+
+- Code signing is not implemented; the bundle is unsigned.
+- Xcode-only resource tools (`actool`, `ibtool`, `momc`, `metal`, `coremlc`,
+  App Intents) are not available on Linux yet. Targets that need them fail at
+  execution; a pluggable provider is planned.
+- The `Info.plist` Xcode/SDK build metadata fields are empty until the SDK
+  manifest is wired into the environment plist tool.
+- Test execution requires a host with a full userland (see above).

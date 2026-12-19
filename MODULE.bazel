@@ -1,1 +1,50 @@
-module(name = "rules_xapple_toolchains")
+module(
+    name = "rules_xapple_toolchains",
+    version = "0.1.0",
+)
+
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "apple_support", version = "2.13.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_shell", version = "0.8.0")
+bazel_dep(name = "rules_swift", version = "4.4.0")
+bazel_dep(name = "rules_apple", version = "5.5.0")
+bazel_dep(name = "rules_python", version = "1.8.0")
+bazel_dep(name = "llvm", version = "0.8.27")
+
+single_version_override(
+    module_name = "llvm",
+    patch_strip = 1,
+    patches = ["//patches/llvm:0001-resource-directory-placeholder.patch"],
+)
+
+single_version_override(
+    module_name = "rules_apple",
+    patch_strip = 1,
+    patches = [
+        "//patches/rules_apple:0001-linux-execution.patch",
+        "//patches/rules_apple:0002-linux-cc-toolchain-forwarder.patch",
+        "//patches/rules_apple:0003-plisttool-without-plutil.patch",
+        "//patches/rules_apple:0004-cpp-link-for-objc-executable.patch",
+        "//patches/rules_apple:0005-bundletool-writable-tree.patch",
+        "//patches/rules_apple:0006-no-sandbox-only-for-signing.patch",
+    ],
+)
+
+single_version_override(
+    module_name = "rules_python",
+    patch_strip = 1,
+    patches = ["//patches/rules_python:0001-no-env-interpreter.patch"],
+)
+
+toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
+toolchain.exec(arch = "aarch64", os = "linux")
+toolchain.target(arch = "aarch64", os = "linux")
+toolchain.target(arch = "aarch64", os = "macos")
+toolchain.target(arch = "x86_64", os = "macos")
+use_repo(toolchain, "llvm_toolchains")
+register_toolchains("@llvm_toolchains//:all")
+
+register_toolchains("//toolchains:mac_tools_linux")
+register_toolchains("//toolchains:linux_test_toolchain")

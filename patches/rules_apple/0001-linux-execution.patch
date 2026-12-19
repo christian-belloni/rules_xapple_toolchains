@@ -1,0 +1,49 @@
+--- a/apple/internal/BUILD
++++ b/apple/internal/BUILD
+@@ -17,10 +17,14 @@
+ 
+ licenses(["notice"])
+ 
+-toolchain_type(name = "mac_tools_toolchain_type")
++toolchain_type(
++    name = "mac_tools_toolchain_type",
++    visibility = ["//visibility:public"],
++)
+ 
+ toolchain(
+     name = "mac_toolchain_declaration",
++    exec_compatible_with = ["@platforms//os:macos"],
+     toolchain = ":mac_tools_toolchain",
+     toolchain_type = ":mac_tools_toolchain_type",
+ )
+@@ -53,7 +57,7 @@
+ 
+ toolchain_type(
+     name = "apple_xplat_toolchain_type",
+-    visibility = ["//test/ios_unit_test_execution_platforms:__pkg__"],
++    visibility = ["//visibility:public"],
+ )
+ 
+ toolchain(
+--- a/apple/internal/apple_toolchains.bzl
++++ b/apple/internal/apple_toolchains.bzl
+@@ -355,7 +355,6 @@
+             toolchains = [config_common.toolchain_type(APPLE_XPLAT_TOOLCHAIN_TYPE)],
+         ),
+         APPLE_MAC_EXEC_GROUP: exec_group(
+-            exec_compatible_with = ["@platforms//os:macos"],
+             toolchains = [config_common.toolchain_type(APPLE_MAC_TOOLCHAIN_TYPE)],
+         ),
+     }
+--- a/apple/internal/rule_factory.bzl
++++ b/apple/internal/rule_factory.bzl
+@@ -143,9 +143,6 @@
+         attrs = dicts.add(*attrs),
+         cfg = cfg,
+         doc = doc,
+-        exec_compatible_with = [
+-            "@platforms//os:macos",
+-        ],
+         executable = is_executable,
+         exec_groups = apple_toolchain_utils.use_apple_exec_group_toolchain(),
+         fragments = ["apple", "cpp", "objc"],

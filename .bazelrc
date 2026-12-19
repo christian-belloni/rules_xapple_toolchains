@@ -1,0 +1,26 @@
+# Local remote-execution worker (Linux VM) on this machine.
+build:actiond --remote_executor=grpc://127.0.0.1:8980
+build:actiond --remote_cache=grpc://127.0.0.1:8980
+build:actiond --spawn_strategy=remote
+build:actiond --genrule_strategy=remote
+build:actiond --remote_local_fallback=false
+build:actiond --remote_upload_local_results=false
+build:actiond --noremote_cache_compression
+build:actiond --extra_execution_platforms=@llvm//platforms:linux_aarch64
+build:actiond --remote_default_exec_properties=requires-bash=
+build:actiond --remote_default_exec_properties=libc=glibc2.35
+# rules_python's default launcher starts with `#!/usr/bin/env python3`, which
+# actiond's minimal `env` shim cannot dispatch. The script bootstrap uses bash.
+build:actiond --@rules_python//python/config_settings:bootstrap_impl=script
+
+# Cross-compilation to Apple targets.
+build:macos --platforms=//platforms:macos_arm64
+build:macos --apple_platform_type=macos
+build:macos --macos_cpus=arm64
+# rules_apple's transition rewrites --platforms to apple_support's darwin
+# platform; point that at our platform, which also carries hermetic-llvm's
+# target constraints so its cc toolchain is selected.
+build:macos --@apple_support//platforms:macos_arm64_platform=//platforms:macos_arm64
+# Bundle through the single tree-artifact bundler; the shell based
+# process-and-sign path needs zip/unzip/coreutils that actiond's runtime lacks.
+build:macos --@rules_apple//apple/build_settings:use_tree_artifacts_outputs=True

@@ -1,0 +1,51 @@
+--- a/tools/plisttool/plisttool.py
++++ b/tools/plisttool/plisttool.py
+@@ -775,15 +775,20 @@
+     # declaration, so we can check that the plist is not XML and let plutil
+     # handle them the same way.
+     if not plist_contents.startswith(b'<?xml'):
+-      plutil_process = subprocess.Popen(
+-          ['plutil', '-convert', 'xml1', '-o', '-', '--', '-'],
+-          stdout=subprocess.PIPE,
+-          stdin=subprocess.PIPE
+-      )
+-      plist_contents, _ = plutil_process.communicate(plist_contents)
+-      if plutil_process.returncode:
+-        raise PlistToolError(PLUTIL_CONVERSION_TO_XML_FAILED_MSG % (
+-            target, plutil_process.returncode, name))
++      # plistlib handles binary and XML plists without needing Xcode's
++      # plutil. Fall back to plutil (when present) for legacy text plists.
++      try:
++        return plist_from_bytes(plist_contents)
++      except Exception:
++        plutil_process = subprocess.Popen(
++            ['plutil', '-convert', 'xml1', '-o', '-', '--', '-'],
++            stdout=subprocess.PIPE,
++            stdin=subprocess.PIPE
++        )
++        plist_contents, _ = plutil_process.communicate(plist_contents)
++        if plutil_process.returncode:
++          raise PlistToolError(PLUTIL_CONVERSION_TO_XML_FAILED_MSG % (
++              target, plutil_process.returncode, name))
+ 
+     return plist_from_bytes(plist_contents)
+ 
+@@ -801,16 +806,14 @@
+       binary: If True and path_or_file was a file name, reformat the file
+           in binary form.
+     """
++    fmt = plistlib.FMT_BINARY if binary else plistlib.FMT_XML
+     if isinstance(path_or_file, str):
+       with open(path_or_file, 'wb') as fp:
+-        plistlib.dump(plist, fp)
++        plistlib.dump(plist, fp, fmt=fmt)
+     else:
+       plistlib.dump(plist, path_or_file)
+ 
+-    if binary and isinstance(path_or_file, str):
+-      subprocess.check_call(['plutil', '-convert', 'binary1', path_or_file])
+ 
+-
+ class PlistToolTask(object):
+   """Base for adding subtasks to the plist tool."""
+ 
