@@ -47,6 +47,25 @@ pub struct BomBlock {
     pub length: u32,
 }
 
+/// A CoreUI rendition record (`ISTC` block) found in a BOM archive.
+///
+/// The record is little-endian: magic `ISTC`, a u32 version, then a mixture of
+/// fixed fields, length-prefixed strings and tagged value sections. We extract
+/// the printable strings (names, pixel formats, source file names, payload
+/// tags) and a digest of the whole record, which is enough to compare an
+/// archive we write against Xcode's without guessing at undocumented fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rendition {
+    /// Block index the record lives in.
+    pub block: u32,
+    /// Record version (first u32 after the magic).
+    pub version: u32,
+    /// Printable, NUL-terminated strings in file order.
+    pub strings: Vec<String>,
+    /// SHA-256 of the complete record, hex encoded.
+    pub digest: String,
+}
+
 /// Errors produced while reading or writing BOM archives.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BomError {
@@ -167,6 +186,31 @@ impl BomStore {
         self.tree_data.get(start..end)
     }
 
+    /// Returns every CoreUI rendition record in the archive, in block order.
+    pub fn renditions(&self) -> Vec<Rendition> {
+        let mut out = Vec::new();
+        for index in 0..self.blocks.len() as u32 {
+            let Some(payload) = self.block(index) else {
+                continue;
+            };
+            if !payload.starts_with(b"ISTC") {
+                continue;
+            }
+            let version = if payload.len() >= 8 {
+                u32::from_le_bytes([payload[4], payload[5], payload[6], payload[7]])
+            } else {
+                0
+            };
+            out.push(Rendition {
+                block: index,
+                version,
+                strings: printable_strings(payload),
+                digest: hex_digest(payload),
+            });
+        }
+        out
+    }
+
     /// Returns a stable textual summary: header fields, block table and the
     /// named trees with a digest of each root block.
     pub fn canonical_dump(&self) -> String {
@@ -194,8 +238,39 @@ impl BomStore {
                 hex_digest(payload)
             ));
         }
+        for rendition in self.renditions() {
+            out.push_str(&format!(
+                "rendition block {} version {} sha256 {} strings {}\n",
+                rendition.block,
+                rendition.version,
+                rendition.digest,
+                rendition.strings.join(",")
+            ));
+        }
         out
     }
+}
+
+/// Extracts printable ASCII runs of at least two bytes, which in CoreUI
+/// records are the names, pixel formats, source file names and payload tags.
+fn printable_strings(bytes: &[u8]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    for &byte in bytes {
+        if (32..127).contains(&byte) {
+            current.push(byte as char);
+        } else {
+            if current.len() >= 2 {
+                out.push(std::mem::take(&mut current));
+            } else {
+                current.clear();
+            }
+        }
+    }
+    if current.len() >= 2 {
+        out.push(current);
+    }
+    out
 }
 
 fn hex_digest(bytes: &[u8]) -> String {
@@ -373,5 +448,51 @@ mod tests {
         for (name, block) in store.vars() {
             assert!(store.block(*block).is_some(), "tree {name} has no payload");
         }
+    }
+
+    fn fixture(name: &str) -> Option<BomStore> {
+        let path = format!(
+            "{}/../../fixtures/actool/{}/expected/Assets.car",
+            env!("CARGO_MANIFEST_DIR"),
+            name
+        );
+        let bytes = std::fs::read(path).ok()?;
+        Some(BomStore::parse(&bytes).expect("parse Xcode fixture"))
+    }
+
+    #[test]
+    fn extracts_renditions_from_xcode_fixtures() {
+        let Some(store) = fixture("images") else {
+            return;
+        };
+        let renditions = store.renditions();
+        assert_eq!(renditions.len(), 1, "{renditions:?}");
+        let rendition = &renditions[0];
+        assert_eq!(rendition.version, 1);
+        assert!(
+            rendition.strings.iter().any(|s| s == "Image.png"),
+            "{:?}",
+            rendition.strings
+        );
+        assert!(
+            rendition.strings.iter().any(|s| s == "BGRA"),
+            "{:?}",
+            rendition.strings
+        );
+        assert_eq!(rendition.digest.len(), 64);
+    }
+
+    #[test]
+    fn extracts_color_rendition_name() {
+        let Some(store) = fixture("colors") else {
+            return;
+        };
+        let renditions = store.renditions();
+        assert_eq!(renditions.len(), 1, "{renditions:?}");
+        assert!(
+            renditions[0].strings.iter().any(|s| s == "AccentColor"),
+            "{:?}",
+            renditions[0].strings
+        );
     }
 }
