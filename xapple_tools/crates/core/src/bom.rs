@@ -35,8 +35,13 @@ use std::fmt;
 
 const MAGIC: &[u8; 8] = b"BOMStore";
 const HEADER_SIZE: usize = 32;
-const FIRST_BLOCK_OFFSET: u32 = 0x100;
+/// The header is zero padded so that block 0 (a null entry) and the first
+/// real block start at 512 in observed archives.
+const FIRST_BLOCK_OFFSET: u32 = 512;
 const BLOCK_ALIGNMENT: u32 = 16;
+/// Trailer after the block table: a u32 freelist count followed by four zero
+/// words in archives written by CoreUI.
+const BLOCK_TABLE_TRAILER: usize = 20;
 
 /// A single opaque block in a BOM archive.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +84,10 @@ pub enum BomError {
     BadBlockTable,
     /// A var name is not valid UTF-8.
     BadVarName,
+    /// A named tree is missing.
+    MissingTree(String),
+    /// A tree descriptor or node is malformed.
+    BadTree(&'static str),
 }
 
 impl fmt::Display for BomError {
@@ -89,6 +98,8 @@ impl fmt::Display for BomError {
             BomError::OutOfBounds(what) => write!(f, "BOM {what} points outside the archive"),
             BomError::BadBlockTable => write!(f, "uninterpretable BOM block table"),
             BomError::BadVarName => write!(f, "BOM var name is not valid UTF-8"),
+            BomError::MissingTree(name) => write!(f, "BOM archive has no {name} tree"),
+            BomError::BadTree(what) => write!(f, "malformed BOM tree {what}"),
         }
     }
 }
@@ -112,6 +123,32 @@ fn checked_range<'a>(
         .checked_add(length as usize)
         .ok_or(BomError::OutOfBounds(what))?;
     bytes.get(start..end).ok_or(BomError::OutOfBounds(what))
+}
+
+/// A single key/value entry of a BOM tree leaf.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeEntry {
+    /// For leaves, the block holding the value (a rendition for RENDITIONS).
+    pub value: u32,
+    /// For leaves, the block holding the key, or the inline key value.
+    pub key: u32,
+}
+
+/// A named B+ tree in a BOM archive.
+#[derive(Clone, Debug)]
+pub struct BomTree {
+    /// Variable name of the tree (`RENDITIONS`, `FACETKEYS`, ...).
+    pub name: String,
+    /// Declared node size in bytes.
+    pub node_size: u32,
+    /// Number of leaf entries declared by the descriptor.
+    pub path_count: u32,
+    /// Flags byte of the descriptor. Observed values are 0 for trees whose
+    /// keys are block references (RENDITIONS, FACETKEYS) and 1 for
+    /// inline-key trees (BITMAPKEYS).
+    pub flags: u8,
+    /// Leaf entries in traversal order.
+    pub entries: Vec<TreeEntry>,
 }
 
 /// A parsed BOM archive.
@@ -140,10 +177,11 @@ impl BomStore {
         let vars_bytes = checked_range(bytes, vars_offset, vars_length, "vars")?;
 
         let blocks = parse_block_table(index, bytes.len() as u32)?;
+        // `block_count` counts non-null blocks, not table slots; the table is
+        // indexed by block id and may be larger.
         if block_count as usize > blocks.len() {
             return Err(BomError::BadBlockTable);
         }
-        let blocks = blocks[..block_count as usize].to_vec();
 
         let vars = parse_vars(vars_bytes, blocks.len())?;
 
@@ -211,6 +249,73 @@ impl BomStore {
         out
     }
 
+    /// Parses the named B+ tree and returns its leaf entries in traversal
+    /// order. Internal nodes are followed through their first child and leaves
+    /// through their forward links.
+    pub fn tree(&self, name: &str) -> Result<BomTree, BomError> {
+        let root = self
+            .var(name)
+            .ok_or_else(|| BomError::MissingTree(name.to_string()))?;
+        let descriptor = self
+            .block(root)
+            .ok_or(BomError::BadTree("descriptor block"))?;
+        if descriptor.len() < 21 || &descriptor[..4] != b"tree" {
+            return Err(BomError::BadTree("descriptor magic"));
+        }
+        if be32(descriptor, 4)? != 1 {
+            return Err(BomError::BadTree("descriptor version"));
+        }
+        let mut node_id = be32(descriptor, 8)?;
+        let node_size = be32(descriptor, 12)?;
+        let path_count = be32(descriptor, 16)?;
+        let flags = descriptor[20];
+
+        let mut entries = Vec::new();
+        let mut steps = 0usize;
+        loop {
+            steps += 1;
+            if steps > self.blocks.len() + 1 {
+                return Err(BomError::BadTree("node cycle"));
+            }
+            let node = self.block(node_id).ok_or(BomError::BadTree("node block"))?;
+            if node.len() < 12 {
+                return Err(BomError::BadTree("node header"));
+            }
+            let is_leaf = u16::from_be_bytes([node[0], node[1]]) != 0;
+            let count = u16::from_be_bytes([node[2], node[3]]) as usize;
+            let forward = be32(node, 4)?;
+            if node.len() < 12 + count * 8 {
+                return Err(BomError::BadTree("node entries"));
+            }
+            if is_leaf {
+                for entry in 0..count {
+                    let base = 12 + entry * 8;
+                    entries.push(TreeEntry {
+                        value: be32(node, base)?,
+                        key: be32(node, base + 4)?,
+                    });
+                }
+                if forward == 0 {
+                    break;
+                }
+                node_id = forward;
+            } else {
+                if count == 0 {
+                    return Err(BomError::BadTree("empty branch node"));
+                }
+                node_id = be32(node, 12)?;
+            }
+        }
+
+        Ok(BomTree {
+            name: name.to_string(),
+            node_size,
+            path_count,
+            flags,
+            entries,
+        })
+    }
+
     /// Returns a stable textual summary: header fields, block table and the
     /// named trees with a digest of each root block.
     pub fn canonical_dump(&self) -> String {
@@ -237,6 +342,25 @@ impl BomStore {
                 payload.len(),
                 hex_digest(payload)
             ));
+            if let Ok(tree) = self.tree(&name) {
+                for entry in &tree.entries {
+                    let key = if tree.flags & 2 != 0 {
+                        format!("inline:{}", entry.key)
+                    } else {
+                        format!("block:{}", entry.key)
+                    };
+                    let value_strings = self
+                        .block(entry.value)
+                        .map(printable_strings)
+                        .unwrap_or_default();
+                    out.push_str(&format!(
+                        "  entry key {} value {} strings {}\n",
+                        key,
+                        entry.value,
+                        value_strings.join(",")
+                    ));
+                }
+            }
         }
         for rendition in self.renditions() {
             out.push_str(&format!(
@@ -283,48 +407,28 @@ fn hex_digest(bytes: &[u8]) -> String {
 }
 
 fn parse_block_table(index: &[u8], file_length: u32) -> Result<Vec<BomBlock>, BomError> {
-    // Two candidate interpretations: the words are pairs from the start of the
-    // table, or one leading word is skipped. Pick the one that tiles the file
-    // without overlaps.
-    let mut best: Option<(u32, Vec<BomBlock>)> = None;
-    for skip_words in [0usize, 1] {
-        if index.len() / 4 <= skip_words {
-            continue;
-        }
-        let entries = (index.len() / 4 - skip_words) / 2;
-        let mut blocks = Vec::with_capacity(entries);
-        for entry in 0..entries {
-            let base = (skip_words + entry * 2) * 4;
-            let address = be32(index, base)?;
-            let length = be32(index, base + 4)?;
-            blocks.push(BomBlock { address, length });
-        }
-        let score = score_blocks(&blocks, file_length);
-        if best.as_ref().is_none_or(|(best_score, _)| score > *best_score) {
-            best = Some((score, blocks));
-        }
+    let count = be32(index, 0)? as usize;
+    let entries_end = 4 + count.saturating_mul(8);
+    if entries_end > index.len() {
+        return Err(BomError::BadBlockTable);
     }
-    best.map(|(_, blocks)| blocks).ok_or(BomError::BadBlockTable)
-}
-
-fn score_blocks(blocks: &[BomBlock], file_length: u32) -> u32 {
-    let mut ranges: Vec<(u32, u32)> = blocks
-        .iter()
-        .filter(|block| block.length > 0)
-        .map(|block| (block.address, block.length))
-        .collect();
-    ranges.sort();
-    let mut score = 0;
-    let mut previous_end = 0;
-    for (start, length) in ranges {
-        let end = start.saturating_add(length);
-        if end > file_length || start < previous_end {
-            continue;
-        }
-        score += 1;
-        previous_end = end;
+    let mut blocks = Vec::with_capacity(count);
+    for entry in 0..count {
+        let base = 4 + entry * 8;
+        let address = be32(index, base)?;
+        let length = be32(index, base + 4)?;
+        blocks.push(BomBlock { address, length });
     }
-    score
+    // The first entry is a null block and every real block must be in bounds.
+    let valid = blocks.iter().all(|block| {
+        block.length == 0
+            || (block.address != u32::MAX
+                && block.address.saturating_add(block.length) <= file_length)
+    });
+    if !valid {
+        return Err(BomError::BadBlockTable);
+    }
+    Ok(blocks)
 }
 
 fn parse_vars(vars: &[u8], block_count: usize) -> Result<Vec<(String, u32)>, BomError> {
@@ -379,11 +483,12 @@ pub fn write(version: u32, blocks: &[Vec<u8>], vars: &[(String, u32)]) -> Vec<u8
 
     let index_offset = payload.len() as u32;
     let mut index_bytes = Vec::new();
-    index_bytes.extend_from_slice(&FIRST_BLOCK_OFFSET.to_be_bytes());
+    index_bytes.extend_from_slice(&(table.len() as u32).to_be_bytes());
     for block in &table {
         index_bytes.extend_from_slice(&block.address.to_be_bytes());
         index_bytes.extend_from_slice(&block.length.to_be_bytes());
     }
+    index_bytes.extend(std::iter::repeat_n(0u8, BLOCK_TABLE_TRAILER));
     payload.extend_from_slice(&index_bytes);
 
     let mut header = Vec::with_capacity(HEADER_SIZE);
@@ -494,5 +599,44 @@ mod tests {
             "{:?}",
             renditions[0].strings
         );
+    }
+}
+
+#[cfg(test)]
+mod tree_tests {
+    use super::*;
+
+    fn fixture(name: &str) -> Option<BomStore> {
+        let path = format!(
+            "{}/../../fixtures/actool/{}/expected/Assets.car",
+            env!("CARGO_MANIFEST_DIR"),
+            name
+        );
+        let bytes = std::fs::read(path).ok()?;
+        Some(BomStore::parse(&bytes).expect("parse Xcode fixture"))
+    }
+
+    #[test]
+    fn parses_rendition_tree() {
+        let Some(store) = fixture("images") else {
+            return;
+        };
+        let tree = store.tree("RENDITIONS").expect("RENDITIONS tree");
+        assert_eq!(tree.flags, 0);
+        assert!(!tree.entries.is_empty(), "{tree:?}");
+        assert_eq!(tree.path_count as usize, tree.entries.len(), "{tree:?}");
+        for entry in &tree.entries {
+            let value = store.block(entry.value).expect("value block");
+            assert!(value.starts_with(b"ISTC"), "{}", entry.value);
+        }
+    }
+
+    #[test]
+    fn bitmap_keys_are_inline() {
+        let Some(store) = fixture("images") else {
+            return;
+        };
+        let tree = store.tree("BITMAPKEYS").expect("BITMAPKEYS tree");
+        assert_eq!(tree.flags, 1, "{tree:?}");
     }
 }
