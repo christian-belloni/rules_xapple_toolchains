@@ -108,3 +108,13 @@ crate.from_cargo(
     ],
 )
 use_repo(crate, "xapple_crates")
+
+# Linux Swift compiler used for the Swift cross-compilation spike.
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+http_archive(
+    name = "swift_linux_aarch64",
+    build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    sha256 = "307772afcc0b9501faa4797eb4197076facf5768593a0d8d2b83615c95b0040e",
+    strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04-aarch64",
+    urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404-aarch64/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04-aarch64.tar.gz"],
+)

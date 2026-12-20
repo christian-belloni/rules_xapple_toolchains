@@ -1,0 +1,21 @@
+package(default_visibility = ["//visibility:public"])
+
+# The Linux Swift compiler is shipped as one installation; expose only the
+# pieces the driver needs for compilation.
+filegroup(
+    name = "swiftc",
+    srcs = ["usr/bin/swiftc"],
+)
+
+filegroup(
+    name = "essentials",
+    srcs = glob(
+        [
+            "usr/bin/swift*",
+            "usr/lib/swift/host/**",
+            "usr/lib/swift/linux/**",
+            "usr/lib/clang/**/include/**",
+        ],
+        allow_empty = True,
+    ),
+)
