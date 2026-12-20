@@ -1,4 +1,19 @@
+load("@rules_swift//swift/toolchains:swift_tools.bzl", "swift_tools")
+
 package(default_visibility = ["//visibility:public"])
+
+# The Linux Swift compiler and everything it needs at action time. rules_swift
+# derives the toolchain root from `swift_driver`, so no string path is needed.
+swift_tools(
+    name = "linux_swift_tools",
+    additional_inputs = [
+        ":essentials",
+        "@swift_cxx_runtime_aarch64//:libs",
+    ],
+    swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
+    swift_driver = "@swift_linux_aarch64//:swiftc",
+    swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
+)
 
 filegroup(
     name = "swiftc",

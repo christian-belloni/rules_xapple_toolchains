@@ -8,6 +8,16 @@ filegroup(
 )
 
 filegroup(
+    name = "swift_autolink_extract",
+    srcs = ["usr/bin/swift-autolink-extract"],
+)
+
+filegroup(
+    name = "swift_symbolgraph_extract",
+    srcs = ["usr/bin/swift-symbolgraph-extract"],
+)
+
+filegroup(
     name = "essentials",
     srcs = glob(
         [
