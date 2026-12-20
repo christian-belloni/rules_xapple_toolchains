@@ -18,6 +18,38 @@ permissions:
   contents: write
 
 jobs:
+  detect_changes:
+    name: Detect binary changes
+    runs-on: ubuntu-latest
+    outputs:
+      previous_tag: ${{ steps.detect.outputs.previous_tag }}
+      actool: ${{ steps.detect.outputs.actool }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Detect changes
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag_name || github.ref_name }}"
+          previous=$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || echo "")
+          echo "previous_tag=$previous" >> "$GITHUB_OUTPUT"
+          if [ -z "$previous" ]; then
+            changed=true
+          else
+            changed=$(python3 ci/binaries_changed.py actool "$previous" "$tag")
+            # A binary that was never published cannot be reused.
+            assets=$(gh release view "$previous" --json assets --jq '.assets[].name' 2>/dev/null || true)
+            if [ "$changed" = "false" ] && ! grep -q '^actool-' <<< "$assets"; then
+              echo "actool has no binaries in $previous; rebuilding"
+              changed=true
+            fi
+          fi
+          echo "actool=$changed" >> "$GITHUB_OUTPUT"
+          echo "actool: $changed"
+
   release:
     name: Publish source archive
     runs-on: ubuntu-latest
@@ -77,7 +109,10 @@ jobs:
 
   binaries:
     name: Binary actool (${{ matrix.triple }})
-    needs: release
+    needs:
+      - release
+      - detect_changes
+    if: ${{ needs.detect_changes.outputs.actool == 'true' }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -133,15 +168,41 @@ jobs:
 
   attach:
     name: Attach actool binaries
-    needs: binaries
-    if: ${{ always() }}
+    needs:
+      - binaries
+      - detect_changes
+    if: ${{ always() && needs.detect_changes.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
+        if: ${{ needs.detect_changes.outputs.actool == 'true' }}
         with:
           merge-multiple: true
           path: dist
-      - uses: softprops/action-gh-release@v3
+      - name: Reuse the previous release's binaries
+        if: ${{ needs.detect_changes.outputs.actool != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ inputs.tag_name || github.ref_name }}"
+          version="${tag#v}"
+          previous="${{ needs.detect_changes.outputs.previous_tag }}"
+          if [ -z "$previous" ]; then
+            echo "No previous release, nothing to reuse"
+            exit 0
+          fi
+          previous_version="${previous#v}"
+          mkdir -p dist previous
+          gh release download "$previous" -R "$GITHUB_REPOSITORY" \
+            --pattern 'actool-*.tar.gz' --dir previous || true
+          for file in previous/*.tar.gz; do
+            [ -e "$file" ] || continue
+            name=$(basename "$file")
+            cp "$file" "dist/${name/${previous_version}/${version}}"
+          done
+      - name: Attach to release
+        if: ${{ hashFiles('dist/*.tar.gz') != '' }}
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/*.tar.gz
           overwrite_files: true
