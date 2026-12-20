@@ -99,4 +99,9 @@ toolchain(
 swift_library(
     name = "hello_swift",
     srcs = ["hello.swift"],
+    # Experiment: the iPhoneOS SDK only ships arm64e stdlib slices.
+    copts = [
+        "-target",
+        "arm64e-apple-ios18.0",
+    ],
 )
