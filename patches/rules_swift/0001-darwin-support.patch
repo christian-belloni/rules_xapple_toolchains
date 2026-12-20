@@ -1,0 +1,50 @@
+--- a/swift/toolchains/swift_toolchain.bzl
++++ b/swift/toolchains/swift_toolchain.bzl
+@@ -751,6 +751,19 @@
+         target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or target_system_name),
+     )
+ 
++    # Darwin targets need an explicit deployment target on the triple: the CC
++    # toolchain triple carries no OS version, and Swift rejects the implied
++    # minimum (e.g. macOS 10.9). Only add it when the triple has no version.
++    if ctx.attr.minimum_os_version and ctx.attr.os in ("ios", "macos"):
++        os_name = target_triples.unversioned_os(target_triple)
++        if target_triple.os == os_name:
++            target_triple = struct(
++                cpu = target_triple.cpu,
++                environment = target_triple.environment,
++                os = os_name + ctx.attr.minimum_os_version,
++                vendor = target_triple.vendor,
++            )
++
+     if ctx.attr.os != "windows" and "clang" not in cc_toolchain.compiler and "llvm" not in cc_toolchain.compiler:
+         fail("Swift requires the configured CC toolchain use clang. " +
+              "Either use the locally installed LLVM by setting `CC=clang` in your environment " +
+@@ -806,6 +819,27 @@
+         swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
+             ctx.label,
+             ctx.attr.linkopts,
++            ctx.files.linker_inputs,
++        )
++    elif ctx.attr.os in ("macos", "ios"):
++        # On Darwin the Swift runtime comes from the OS or the SDK, not from
++        # the toolchain root. The Unix defaults below (`-lstdc++`, `-lrt`,
++        # `-ldl`, `-static-libgcc`, `swiftrt.o`, GNU ld flags and rpaths) are
++        # Linux/ELF specific and are rejected by the Darwin linker.
++        #
++        # The standard library is staged in the toolchain under Swift's
++        # platform directory names, which differ from Bazel's OS names.
++        platform_dir = {"ios": "iphoneos", "macos": "macosx"}.get(
++            ctx.attr.os,
++            ctx.attr.os,
++        )
++        darwin_linkopts = list(ctx.attr.linkopts)
++        darwin_linkopts.append(
++            "-L{}/lib/swift/{}".format(toolchain_root, platform_dir),
++        )
++        swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
++            ctx.label,
++            darwin_linkopts,
+             ctx.files.linker_inputs,
+         )
+     else:

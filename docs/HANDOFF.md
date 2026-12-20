@@ -111,10 +111,11 @@ How it is wired:
   libraries under `<swift>/usr/lib/swift/{iphoneos,macosx}` (the compiler's
   resource directory). iPhoneOS comes from `XAPPLE_IPHONEOS_SDK_URL`/
   `_SHA256`; macOS from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode.
-- `patches/rules_swift/0001-darwin-linkopts.patch` - for `os` macos/ios the
-  toolchain emits Darwin linkopts instead of the Linux/ELF ones
-  (`-lstdc++`, `-lrt`, `swiftrt.o`, `-static-libgcc`, GNU ld flags) and
-  points `-L` at the staged platform stdlib.
+- `patches/rules_swift/0001-darwin-support.patch` - for `os` macos/ios:
+  emits Darwin linkopts instead of the Linux/ELF ones (`-lstdc++`, `-lrt`,
+  `swiftrt.o`, `-static-libgcc`, GNU ld flags), points `-L` at the staged
+  platform stdlib, and appends `minimum_os_version` to the target triple
+  (Swift rejects the implied deployment minimum otherwise).
 - `patches/rules_swift/0002-macro-expansion-keep-file.patch` - the worker
   writes a `.keep` marker into the macro-expansion tree artifact because
   actiond drops empty tree artifacts (without it fastbuild fails with
@@ -136,9 +137,8 @@ Known issues / constraints:
 - rules_apple's `swift_stdlib_tool` (bundles Swift dylibs for
   back-deployment) needs `DEVELOPER_DIR` and Xcode dylibs. The example uses
   `minimum_os_version = "26.0"` so rules_apple skips it.
-- The generic rules_swift toolchain has no Darwin deployment target: macOS
-  compiles need an explicit `-target arm64-apple-macos14.0` (a platform
-  `select` in `//swift_toolchain:hello_swift`).
+- Darwin deployment targets come from `minimum_os_version` on the
+  `swift_toolchain` (18.0 iOS, 14.0 macOS).
 - `bazel test //xapple_tools/... --config=actiond` currently fails in the
   worker runtime with `rustc: libgcc_s.so.1: cannot open shared object file`;
   run the tests locally instead.

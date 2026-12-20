@@ -6,11 +6,6 @@ load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
 
-config_setting(
-    name = "macos",
-    constraint_values = ["@platforms//os:macos"],
-)
-
 # The Linux Swift compiler and everything it needs at action time. rules_swift
 # derives the toolchain root from `swift_driver`, so no string path is needed.
 swift_tools(
@@ -90,6 +85,7 @@ swift_toolchain(
         "LD_LIBRARY_PATH": "external/+cxx_runtime_repo+swift_cxx_runtime_aarch64/lib",
     },
     linker_inputs = ["@swift_linux_aarch64//:ios_runtime"],
+    minimum_os_version = "18.0",
     os = "ios",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools",
@@ -111,6 +107,7 @@ swift_toolchain(
         "LD_LIBRARY_PATH": "external/+cxx_runtime_repo+swift_cxx_runtime_aarch64/lib",
     },
     linker_inputs = ["@swift_linux_aarch64//:macos_runtime"],
+    minimum_os_version = "14.0",
     os = "macos",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools",
@@ -125,14 +122,6 @@ toolchain(
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )
 
-# The generic rules_swift toolchain has no Darwin deployment target: the
-# triple from the platform carries no version and Swift rejects the implied
-# macOS 10.9.
-DARWIN_TARGET_COPTS = select({
-    ":macos": ["-target", "arm64-apple-macos14.0"],
-    "//conditions:default": [],
-})
-
 swift_library(
     name = "hello_swift",
     srcs = ["hello.swift"],
@@ -141,7 +130,7 @@ swift_library(
         # SDK archive. It is only needed for ObjC interop ABI compatibility.
         "-Xfrontend",
         "-disable-legacy-type-info",
-    ] + DARWIN_TARGET_COPTS,
+    ],
 )
 
 # A Swift iOS application: the first end-to-end compile + link of Swift code
@@ -161,7 +150,7 @@ swift_library(
         "-disable-autolinking-runtime-compatibility-concurrency",
         "-Xfrontend",
         "-disable-autolinking-runtime-compatibility-dynamic-replacements",
-    ] + DARWIN_TARGET_COPTS,
+    ],
 )
 
 ios_application(
