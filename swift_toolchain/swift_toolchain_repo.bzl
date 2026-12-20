@@ -40,6 +40,9 @@ def _swift_toolchain_repo_impl(rctx):
     ])
     if result.return_code != 0:
         fail("extracting the iPhoneOS Swift stdlib failed: %s" % result.stderr)
+    # rules_swift refers to the platform as "ios"; the compiler may use
+    # "iphoneos". Expose both names.
+    rctx.symlink("iphoneos", "usr/lib/swift/ios")
     rctx.execute(["rm", "-f", "iPhoneOS.sdk.tar.gz"])
 
 swift_toolchain_repo = repository_rule(

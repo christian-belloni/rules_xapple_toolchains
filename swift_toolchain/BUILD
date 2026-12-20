@@ -101,6 +101,7 @@ swift_library(
     srcs = ["hello.swift"],
     # Experiment: the iPhoneOS SDK only ships arm64e stdlib slices.
     copts = [
+        "-v",
         "-target",
         "arm64e-apple-ios18.0",
     ],
