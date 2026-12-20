@@ -62,6 +62,7 @@ use_repo(toolchain, "llvm_toolchains")
 register_toolchains("@llvm_toolchains//:all")
 
 register_toolchains("//toolchains:mac_tools_linux")
+register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//toolchains:linux_test_toolchain")
 
 # Rust tools for xapple_tools, built hermetically with rules_rs.

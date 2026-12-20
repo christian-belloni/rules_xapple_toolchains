@@ -1,3 +1,5 @@
+load("@rules_swift//swift:swift.bzl", "swift_library")
+load("@rules_swift//swift/toolchains:swift_toolchain.bzl", "swift_toolchain")
 load("@rules_swift//swift/toolchains:swift_tools.bzl", "swift_tools")
 
 package(default_visibility = ["//visibility:public"])
@@ -65,4 +67,36 @@ genrule(
             $(location hello.swift) -o $@
     """,
     tags = ["manual"],
+)
+
+genrule(
+    name = "swift_version_file",
+    outs = ["swift_version.txt"],
+    cmd = "echo 6.4.2 > $@",
+)
+
+swift_toolchain(
+    name = "ios_swift_toolchain",
+    arch = "aarch64",
+    env = {
+        # The C++ runtime is shipped beside the Swift toolchain inputs.
+        "LD_LIBRARY_PATH": "external/+cxx_runtime_repo+swift_cxx_runtime_aarch64/lib",
+    },
+    os = "ios",
+    parsed_version = "6.4.2",
+    swift_tools = ":linux_swift_tools",
+    version_file = ":swift_version_file",
+)
+
+toolchain(
+    name = "ios_swift",
+    exec_compatible_with = ["@platforms//os:linux"],
+    target_compatible_with = ["@platforms//os:ios"],
+    toolchain = ":ios_swift_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+swift_library(
+    name = "hello_swift",
+    srcs = ["hello.swift"],
 )
