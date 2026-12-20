@@ -35,7 +35,7 @@ def _swift_toolchain_repo_impl(rctx):
         "-C",
         "usr/lib/swift/iphoneos",
         # iPhoneOS.sdk/usr/lib/swift/<rest> -> <rest>
-        "--strip-components=3",
+        "--strip-components=4",
         "iPhoneOS.sdk/usr/lib/swift",
     ])
     if result.return_code != 0:
