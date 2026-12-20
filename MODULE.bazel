@@ -17,7 +17,16 @@ bazel_dep(name = "rules_rs", version = "0.2.7")
 single_version_override(
     module_name = "llvm",
     patch_strip = 1,
-    patches = ["//patches/llvm:0001-resource-directory-placeholder.patch"],
+    patches = [
+        "//patches/llvm:0001-resource-directory-placeholder.patch",
+        "//patches/llvm:0002-ios-device-support.patch",
+    ],
+)
+
+single_version_override(
+    module_name = "apple_support",
+    patch_strip = 1,
+    patches = ["//patches/apple_support:0001-drop-requires-darwin.patch"],
 )
 
 single_version_override(
@@ -29,6 +38,7 @@ single_version_override(
         "//patches/rules_apple:0003-plisttool-without-plutil.patch",
         "//patches/rules_apple:0004-cpp-link-for-objc-executable.patch",
         "//patches/rules_apple:0005-bundletool-writable-tree.patch",
+        "//patches/rules_apple:0007-remote-unsigned-bundling.patch",
     ],
 )
 
@@ -42,11 +52,13 @@ toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 toolchain.exec(arch = "aarch64", os = "linux")
 toolchain.exec(arch = "x86_64", os = "linux")
 toolchain.target(arch = "aarch64", os = "linux")
+toolchain.target(arch = "aarch64", os = "ios")
 toolchain.target(arch = "x86_64", os = "linux")
 toolchain.target(arch = "aarch64", os = "macos")
 toolchain.target(arch = "x86_64", os = "macos")
 toolchain.target(arch = "x86_64", os = "windows")
 use_repo(toolchain, "llvm_toolchains")
+
 register_toolchains("@llvm_toolchains//:all")
 
 register_toolchains("//toolchains:mac_tools_linux")

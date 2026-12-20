@@ -1,0 +1,12 @@
+--- a/apple/internal/processor.bzl
++++ b/apple/internal/processor.bzl
+@@ -483,7 +483,8 @@
+             # Added so that the output of this action is not cached remotely,
+             # in case multiple developers sign the same artifact with different
+             # identities.
+-            execution_requirements["no-remote"] = "1"
++            # xapple: hermetic, unsigned bundles may be built remotely.
++            pass
+ 
+         apple_support.run(
+             actions = actions,

@@ -1,0 +1,495 @@
+--- a/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
++++ b/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
+@@ -675,6 +675,7 @@
+     }),
+     implementation_deps = select({
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "@platforms//os:linux": [
+             # TODO(cerisier): Provide only a subset of linux UAPI headers for musl.
+             # https://github.com/hermeticbuild/hermetic-llvm/issues/146
+@@ -694,6 +695,9 @@
+         "@platforms//os:macos": [
+             # on macOS we implicitly use SDK provided headers
+         ],
++        "@platforms//os:ios": [
++            # on iOS we implicitly use SDK provided headers
++        ],
+         ":windows_msvc": [],
+         "@platforms//os:windows": [
+             "@mingw//:mingw_headers",
+@@ -767,6 +771,9 @@
+             "lib/builtins/cpu_model/aarch64/fmv/getauxval.inc",
+         ],
+         "@llvm//platforms/config:macos_aarch64": [
++            "lib/builtins/cpu_model/aarch64/fmv/apple.inc",
++        ],
++        "@llvm//platforms/config:ios_aarch64": [
+             "lib/builtins/cpu_model/aarch64/fmv/apple.inc",
+         ],
+         "@llvm//platforms/config:windows_aarch64": [
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -160,6 +160,7 @@
+     ],
+ )
+ use_repo(osx, "macos_sdk")
++use_repo(osx, "ios_sdk")
+ 
+ glibc = use_extension("//runtimes/glibc/extension:glibc.bzl", "glibc")
+ 
+--- a/extensions/osx.bzl
++++ b/extensions/osx.bzl
+@@ -97,6 +97,53 @@
+     local = True,
+ )
+ 
++def _ios_sdk_stub_repository_impl(rctx):
++    rctx.file("BUILD.bazel", """fail(\"\"\"The iPhoneOS SDK is not configured.
++
++Set XAPPLE_IPHONEOS_SDK_URL and XAPPLE_IPHONEOS_SDK_SHA256 in the environment, or
++declare osx.ios_from_archive(urls = [...], sha256 = ..., strip_prefix = \"iPhoneOS.sdk\", type = \"tar.gz\")
++in the root MODULE.bazel.
++\"\"\")
++""")
++
++_ios_sdk_stub_repository = repository_rule(
++    implementation = _ios_sdk_stub_repository_impl,
++    doc = "Placeholder used when no iPhoneOS SDK archive is configured.",
++)
++
++def _get_ios_from_archive(mctx):
++    module_selected_archive = None
++
++    for mod in mctx.modules:
++        module_archives = [tag for tag in mod.tags.ios_from_archive]
++        if len(module_archives) > 1:
++            fail("Only 1 osx.ios_from_archive(...) tag is allowed per module")
++
++        if not module_archives:
++            continue
++
++        if getattr(mod, "is_root", False):
++            return module_archives[0]
++
++        module_selected_archive = module_archives[0]
++
++    if module_selected_archive != None:
++        return module_selected_archive
++
++    # Linux builds cannot shell out to xcrun; let the environment provide an
++    # archive of the iPhoneOS SDK instead.
++    url = mctx.getenv("XAPPLE_IPHONEOS_SDK_URL")
++    sha256 = mctx.getenv("XAPPLE_IPHONEOS_SDK_SHA256")
++    if url and sha256:
++        return struct(
++            urls = [url],
++            sha256 = sha256,
++            strip_prefix = mctx.getenv("XAPPLE_IPHONEOS_SDK_STRIP_PREFIX") or "iPhoneOS.sdk",
++            type = "tar.gz",
++        )
++
++    return None
++
+ def _osx_extension_impl(mctx):
+     frameworks = []
+     libraries = []
+@@ -254,6 +301,43 @@
+                 **archive_kwargs
+             )
+ 
++    ios_from_archive = _get_ios_from_archive(mctx)
++    if ios_from_archive != None:
++        ios_kwargs = dict(archive_kwargs)
++        ios_kwargs["name"] = "ios_sdk"
++        ios_kwargs["sha256"] = ios_from_archive.sha256
++        ios_kwargs["strip_prefix"] = ios_from_archive.strip_prefix
++        ios_kwargs["urls"] = ios_from_archive.urls
++        # The macOS include list names frameworks that the iPhoneOS SDK does
++        # not have; use a Darwin-compatible minimal set for iOS.
++        ios_kwargs["includes"] = [
++            "usr/include/*",
++            "usr/lib/libc++*",
++            "usr/lib/libc.tbd",
++            "usr/lib/libcharset*",
++            "usr/lib/libdl*",
++            "usr/lib/libiconv*",
++            "usr/lib/libm.tbd",
++            "usr/lib/libobjc*",
++            "usr/lib/libresolv*",
++            "usr/lib/libpthread.tbd",
++            "usr/lib/libSystem*",
++            "usr/lib/libz*",
++            "System/Library/Frameworks/CoreFoundation.framework/*",
++            "System/Library/Frameworks/Foundation.framework/*",
++            "System/Library/Frameworks/UIKit.framework/*",
++            "System/Library/Frameworks/Security.framework/*",
++        ]
++        ios_kwargs["excludes"] = []
++        if ios_from_archive.type == "pkg":
++            http_pkg_archive(dst = "sysroot", **ios_kwargs)
++        else:
++            http_bsdtar_archive(add_prefix = "sysroot", type = ios_from_archive.type, **ios_kwargs)
++    else:
++        # Keep the repo name resolvable so macOS/Linux builds don't fail on the
++        # `use_repo(osx, "ios_sdk")` mapping; the stub only fails when used.
++        _ios_sdk_stub_repository(name = "ios_sdk")
++
+     metadata_kwargs = {}
+     if bazel_features.external_deps.extension_metadata_has_reproducible:
+         metadata_kwargs["reproducible"] = True
+@@ -276,6 +360,15 @@
+     doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
+ )
+ 
++_ios_from_archive_tag = tag_class(
++    attrs = {
++        "urls": attr.string_list(mandatory = True),
++        "sha256": attr.string(mandatory = True),
++        "strip_prefix": attr.string(mandatory = True),
++        "type": attr.string(mandatory = True),
++    },
++)
++
+ _from_archive_tag = tag_class(
+     attrs = {
+         "urls": attr.string_list(mandatory = True),
+@@ -295,6 +388,7 @@
+     tag_classes = {
+         "from_archive": _from_archive_tag,
+         "from_host": _from_host_tag,
++        "ios_from_archive": _ios_from_archive_tag,
+         "frameworks": _frameworks_tag,
+         "libraries": _libraries_tag,
+         "experimental_include_all_sdk_libs": _experimental_include_all_sdk_libs_tag,
+--- a/extensions/toolchain.bzl
++++ b/extensions/toolchain.bzl
+@@ -88,7 +88,7 @@
+     attrs = {
+         "os": attr.string(
+             mandatory = True,
+-            values = ["linux", "macos", "windows", "uefi", "none", "wasi"],
++            values = ["linux", "macos", "windows", "ios", "uefi", "none", "wasi"],
+         ),
+         "arch": attr.string(
+             mandatory = True,
+--- a/platforms/common.bzl
++++ b/platforms/common.bzl
+@@ -9,6 +9,7 @@
+ SUPPORTED_TARGETS = [
+     ("macos", "x86_64"),
+     ("macos", "aarch64"),
++    ("ios", "aarch64"),
+     ("linux", "x86_64"),
+     ("linux", "aarch64"),
+     ("linux", "riscv64"),
+--- a/runtimes/BUILD.bazel
++++ b/runtimes/BUILD.bazel
+@@ -395,7 +395,11 @@
+         },
+         "//conditions:default": {},
+     }),
+-    target_compatible_with = ["@platforms//os:macos"],
++    target_compatible_with = select({
++        "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
++        "//conditions:default": ["@platforms//:incompatible"],
++    }),
+     target_triple = "darwin",
+     visibility = ["//visibility:public"],
+ )
+@@ -404,6 +408,7 @@
+     name = "resource_directory",
+     actual = select({
+         "@platforms//os:macos": ":resource_directory_macos",
++        "@platforms//os:ios": ":resource_directory_macos",
+         "//conditions:default": ":resource_directory_default",
+     }),
+     visibility = ["//visibility:public"],
+--- a/runtimes/defs.bzl
++++ b/runtimes/defs.bzl
+@@ -12,6 +12,7 @@
+             # The gnu-style empty libraries are consumable by the toolchain downstream, but force
+             # darwin-style ones for maximal compatibility when we make exportable sysroots/toolchains for non-Bazel.
+             "@platforms//os:macos": ["--format=darwin"],
++            "@platforms//os:ios": ["--format=darwin"],
+             "//conditions:default": ["--format=gnu"],
+         }),
+         visibility = visibility,
+--- a/toolchain/BUILD.bazel
++++ b/toolchain/BUILD.bazel
+@@ -164,6 +164,9 @@
+         "@platforms//os:macos": [
+             "//toolchain/args/macos:default_link_flags",
+         ],
++        "@platforms//os:ios": [
++            "//toolchain/args/macos:default_link_flags",
++        ],
+         "@platforms//os:linux": [
+             "//toolchain/args/linux:default_link_flags",
+             "//toolchain/args/linux:non_pie_executable_link_flags",
+@@ -179,6 +182,7 @@
+     name = "default_startfiles",
+     args = select({
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "@platforms//os:linux": [
+             "//toolchain/args:crt_search_directory",
+         ],
+@@ -194,6 +198,7 @@
+     args = select({
+         "@platforms//os:linux": ["//toolchain/args:cxxstdlib_headers_include_search_paths"],
+         "@platforms//os:macos": ["macos_nostdincxx"],
++        "@platforms//os:ios": ["macos_nostdincxx"],
+         "@platforms//os:windows": ["//toolchain/args/windows:cxxstdlib_headers_include_search_paths"],
+         # WASI and bare-metal targets have no hermetic C++ standard library.
+         "//conditions:default": ["nostdincxx_if_enabled"],
+@@ -222,6 +227,9 @@
+         "@platforms//os:macos": [
+             "//toolchain/args/macos:default_libs",
+         ],
++        "@platforms//os:ios": [
++            "//toolchain/args/macos:default_libs",
++        ],
+         "@platforms//os:linux": [
+             "//toolchain/args/linux:default_libs",
+         ],
+@@ -245,6 +253,7 @@
+     args = select({
+         # libc++ is provided by the macOS SDK.
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "@platforms//os:linux": [
+             "//toolchain/args:cxxstdlib_library_search_paths",
+         ],
+@@ -261,6 +270,10 @@
+             # We want to provide the stubs for macOS.
+             "//toolchain/args:libunwind_library_search_paths",
+         ],
++        "@platforms//os:ios": [
++            # We want to provide the stubs for macOS.
++            "//toolchain/args:libunwind_library_search_paths",
++        ],
+         "@platforms//os:linux": [
+             "//toolchain/args:libunwind_library_search_paths",
+         ],
+@@ -275,6 +288,9 @@
+         "@platforms//os:macos": [
+             "//toolchain/args/macos:macos_sdk_sysroot",
+         ],
++        "@platforms//os:ios": [
++            "//toolchain/args/ios:ios_sdk_sysroot",
++        ],
+         "@platforms//os:windows": ["//toolchain/args/windows:sysroot_flags"],
+         "//conditions:default": [
+             "//toolchain/args:empty_sysroot_flags",
+@@ -286,6 +302,7 @@
+     name = "hermetic_compile_flags",
+     args = select({
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "@platforms//os:windows": ["//toolchain/args/windows:hermetic_compile_flags"],
+         "//conditions:default": [
+             "//toolchain/args:hermetic_compile_flags",
+@@ -297,6 +314,7 @@
+     name = "deterministic_link_flags",
+     args = select({
+         "@platforms//os:macos": ["//toolchain/args/macos:deterministic_link_flags"],
++        "@platforms//os:ios": ["//toolchain/args/macos:deterministic_link_flags"],
+         "@platforms//os:windows": ["//toolchain/args/windows:deterministic_link_flags"],
+         "//conditions:default": [],
+     }),
+@@ -306,6 +324,7 @@
+     name = "stdlib",
+     args = select({
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "@platforms//os:windows": ["//toolchain/args/windows:stdlib"],
+         "//conditions:default": [
+             "//toolchain/args:stdlib",
+@@ -321,6 +340,7 @@
+         # macOS defaults to compiler-rt; explicitly selecting it warns with
+         # -nodefaultlibs (used by Rust) or -nostdlib.
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "//conditions:default": [
+             "//toolchain/args:rtlib_compiler_rt",
+         ],
+@@ -353,6 +373,14 @@
+ )
+ 
+ # TODO(cerisier): extract those into proper semantic args list.
++cc_args_list(
++    name = "ios_toolchain_args",
++    args = [
++        "//toolchain/args/ios:ios_minimum_os_flags",
++    ],
++)
++
++# TODO(cerisier): extract those into proper semantic args list.
+ # TODO(zbarsky): This must match llvm/toolchains/llvm.bzl
+ cc_args_list(
+     name = "linux_toolchain_args",
+@@ -387,6 +415,7 @@
+     name = "platform_specific_args",
+     args = select({
+         "@platforms//os:macos": [":macos_toolchain_args"],
++        "@platforms//os:ios": [":ios_toolchain_args"],
+         "@platforms//os:linux": [":linux_toolchain_args"],
+         # Windows uses the complete :windows_toolchain_args composition below.
+         "@platforms//os:windows": [],
+--- a/toolchain/args/ios/BUILD.bazel
++++ b/toolchain/args/ios/BUILD.bazel
+@@ -0,0 +1,34 @@
++load("@rules_cc//cc/toolchains:args.bzl", "cc_args")
++load("@rules_cc//cc/toolchains/args:sysroot.bzl", "cc_sysroot")
++load(
++    ":ios_minimum_os_flag.bzl",
++    "ios_minimum_os_flag",
++)
++
++package(default_visibility = ["//visibility:public"])
++
++cc_sysroot(
++    name = "ios_sdk_sysroot",
++    allowlist_include_directories = ["@ios_sdk//sysroot"],
++    # cc_sysroot passes --sysroot=; Clang's Darwin driver prefers -isysroot.
++    args = [
++        "-isysroot",
++        "{sysroot}",
++    ],
++    data = ["@ios_sdk//sysroot"],
++    sysroot = "@ios_sdk//sysroot",
++)
++
++ios_minimum_os_flag(
++    name = "ios_minimum_os_flag",
++)
++
++cc_args(
++    name = "ios_minimum_os_flags",
++    actions = [
++        "@rules_cc//cc/toolchains/actions:compile_actions",
++        "@rules_cc//cc/toolchains/actions:link_actions",
++    ],
++    args = ["-mios-version-min={version}"],
++    format = {"version": ":ios_minimum_os_flag"},
++)
+--- a/toolchain/args/ios/ios_minimum_os_flag.bzl
++++ b/toolchain/args/ios/ios_minimum_os_flag.bzl
+@@ -0,0 +1,15 @@
++load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
++
++def _ios_minimum_os_flag_impl(ctx):
++    value = getattr(ctx.fragments.apple, "ios_minimum_os_flag", None)
++    if value == None:
++        value = "14.0"
++    else:
++        value = str(value)
++
++    return [BuildSettingInfo(value = value)]
++
++ios_minimum_os_flag = rule(
++    implementation = _ios_minimum_os_flag_impl,
++    fragments = ["apple"],
++)
+--- a/toolchain/args/llvm_target_triple.bzl
++++ b/toolchain/args/llvm_target_triple.bzl
+@@ -15,6 +15,7 @@
+     "@llvm//platforms/config:linux_armv7_musl": ["armv7-linux-musleabihf"],
+     "@llvm//platforms/config:macos_x86_64": ["x86_64-apple-darwin"],
+     "@llvm//platforms/config:macos_aarch64": ["aarch64-apple-darwin"],
++    "@llvm//platforms/config:ios_aarch64": ["aarch64-apple-ios"],
+     "@llvm//platforms/config:uefi_x86_64": ["x86_64-unknown-windows"],
+     "@llvm//platforms/config:uefi_aarch64": ["aarch64-unknown-windows"],
+     "@llvm//platforms/config:none_bpfeb": ["bpfeb"],
+--- a/toolchain/cc_toolchain.bzl
++++ b/toolchain/cc_toolchain.bzl
+@@ -174,6 +174,10 @@
+                 "@rules_cc//cc/toolchains/args/def_file:def_file",
+                 "@llvm//toolchain/features:targets_windows",
+             ],
++            "@platforms//os:ios": [
++                "@llvm//toolchain/features:static_link_cpp_runtimes",
++                "@llvm//toolchain/features/runtime_library_search_directories:feature",
++            ],
+             "@platforms//os:uefi": [],
+             "@platforms//os:none": [],
+             "@platforms//os:wasi": [],
+@@ -364,6 +368,7 @@
+             "@llvm//platforms/config:windows_crt_msvcrt": "msvcrt",
+             "@llvm//platforms/config:windows_crt_ucrt": "ucrt",
+             "@platforms//os:macos": "macosx",
++            "@platforms//os:ios": "ios",
+             "@platforms//os:uefi": "none",
+             "@platforms//os:none": "none",
+             "@platforms//os:wasi": "wasi",
+--- a/toolchain/llvm/llvm.bzl
++++ b/toolchain/llvm/llvm.bzl
+@@ -485,6 +485,18 @@
+     )
+ 
+     include_path(
++        name = "ios_target_headers",
++        srcs = [
++            ":builtin_resource_include_dir",
++            "@ios_sdk//sysroot",
++            "@llvm//sanitizers:sanitizers_headers_include_search_directory",
++            # Match the libc++ include paths.
++            "@llvm//runtimes/cxxstdlib:public_headers_directory",
++            "@llvm//runtimes/cxxstdlib:detail_headers_directory",
++        ],
++    )
++
++    include_path(
+         name = "macos_target_headers",
+         srcs = [
+             ":builtin_resource_include_dir",
+@@ -569,6 +581,7 @@
+         name = "module_map",
+         include_path = select({
+             "@platforms//os:macos": ":macos_target_headers",
++            "@platforms//os:ios": ":ios_target_headers",
+             "@platforms//os:linux": ":linux_target_headers",
+             "@platforms//os:windows": ":windows_target_headers",
+             "@platforms//os:uefi": ":uefi_target_headers",
+--- a/toolchain/runtimes/BUILD.bazel
++++ b/toolchain/runtimes/BUILD.bazel
+@@ -21,6 +21,7 @@
+         # composition.
+         "//constraints/windows/abi:msvc": [],
+         "@platforms//os:macos": [],
++        "@platforms//os:ios": [],
+         "//conditions:default": [
+             "//toolchain/runtimes/args:hermetic_link_flags",
+         ],
+@@ -33,6 +34,9 @@
+         "@platforms//os:macos": [
+             "//toolchain/args/macos:default_link_flags",
+         ],
++        "@platforms//os:ios": [
++            "//toolchain/args/macos:default_link_flags",
++        ],
+         "@platforms//os:windows": ["//toolchain/args/windows:default_link_flags"],
+         "//conditions:default": [],
+     }),
+@@ -69,6 +73,9 @@
+         "@platforms//os:macos": [
+             "//toolchain:macos_toolchain_args",
+         ],
++        "@platforms//os:ios": [
++            "//toolchain:macos_toolchain_args",
++        ],
+         "@platforms//os:linux": [
+             ":linux_hosted_c_toolchain_args",
+         ],
+@@ -84,6 +91,9 @@
+     name = "platform_specific_args",
+     args = select({
+         "@platforms//os:macos": [
++            "//toolchain:macos_toolchain_args",
++        ],
++        "@platforms//os:ios": [
+             "//toolchain:macos_toolchain_args",
+         ],
+         "@platforms//os:linux": [],

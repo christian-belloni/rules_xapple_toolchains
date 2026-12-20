@@ -14,6 +14,8 @@ hermetic-llvm's default Apple CDN download.
 
 - `macos_application` builds end to end on a Linux executor (validated through
   [actiond](https://github.com/hermeticbuild/actiond)).
+- `ios_application` device bundles build the same way; the C-only example in
+  `examples/ios_app` is validated through actiond.
 - The resulting `.app` matches a native rules_apple build except for the code
   signature (signing is not implemented yet) and Xcode/SDK metadata fields in
   `Info.plist`.
@@ -78,6 +80,16 @@ tools/make_macos_sdk_tarball.sh --output dist/MacOSX.sdk.tar.gz
 By default hermetic-llvm downloads the macOS SDK from Apple's CDN, so no Mac
 is involved at all unless you want a specific Xcode SDK.
 
+For iOS device builds, package the iPhoneOS SDK the same way and point the
+llvm module at it (the SDK cannot be redistributed):
+
+```sh
+tools/make_macos_sdk_tarball.sh --platform iphoneos --output dist/iPhoneOS.sdk.tar.gz
+XAPPLE_IPHONEOS_SDK_URL=file://$PWD/dist/iPhoneOS.sdk.tar.gz \
+XAPPLE_IPHONEOS_SDK_SHA256=<sha256> \
+  bazel build --config=ios //examples/ios_app:HelloIOS
+```
+
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
@@ -99,6 +111,9 @@ Patches are applied with `single_version_override` and are listed in
 | Module | Patch | Why |
 | --- | --- | --- |
 | `llvm` | `patches/llvm/0001-resource-directory-placeholder.patch` | actiond drops empty tree artifacts; stage a marker in the macOS resource directory |
+| `llvm` | `0002-ios-device-support.patch` | iOS/Darwin target platform, iPhoneOS SDK repository and toolchain arguments |
+| `apple_support` | `0001-drop-requires-darwin.patch` | hermetic Apple tools don't need a Darwin execution platform |
+| `rules_apple` | `0007-remote-unsigned-bundling.patch` | unsigned device bundles may be built remotely |
 | `rules_apple` | `0001-linux-execution.patch` | public toolchain types, move macOS exec constraints to toolchain declarations |
 | `rules_apple` | `0002-linux-cc-toolchain-forwarder.patch` | the default cc toolchain forwarder is not macOS-only |
 | `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes plists with `plistlib`, falling back to `plutil` |

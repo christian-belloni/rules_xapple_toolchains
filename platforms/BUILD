@@ -33,3 +33,16 @@ platform(
     constraint_values = ["@apple_support//constraints:apple"],
     visibility = ["//visibility:public"],
 )
+
+# iOS target platform. rules_apple's transition is pointed at this platform
+# through the apple_support label flag, so it carries both hermetic-llvm's
+# target constraints and Apple's device constraint.
+platform(
+    name = "ios_arm64",
+    parents = ["@llvm//platforms:ios_aarch64"],
+    constraint_values = [
+        "@apple_support//constraints:apple",
+        "@apple_support//constraints:device",
+    ],
+    visibility = ["//visibility:public"],
+)
