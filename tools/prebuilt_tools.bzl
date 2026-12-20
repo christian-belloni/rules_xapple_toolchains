@@ -32,20 +32,41 @@ SUPPORTED_TRIPLES = [
     "x86_64-pc-windows-gnullvm",
 ]
 
-def _select_expression(tool):
-    return """select({
-    "@platforms//os:linux": select({
-        "@platforms//cpu:aarch64": ":{tool}_aarch64-unknown-linux-gnu",
-        "@platforms//cpu:x86_64": ":{tool}_x86_64-unknown-linux-gnu",
-    }),
-    "@platforms//os:macos": select({
-        "@platforms//cpu:aarch64": ":{tool}_aarch64-apple-darwin",
-        "@platforms//cpu:x86_64": ":{tool}_x86_64-apple-darwin",
-    }),
-    "@platforms//os:windows": select({
-        "@platforms//cpu:x86_64": ":{tool}_x86_64-pc-windows-gnullvm",
-    }),
-})""".format(tool = tool)
+# Constraints each published triple matches.
+_TRIPLE_CONSTRAINTS = {
+    "aarch64-apple-darwin": ["@platforms//os:macos", "@platforms//cpu:aarch64"],
+    "x86_64-apple-darwin": ["@platforms//os:macos", "@platforms//cpu:x86_64"],
+    "aarch64-unknown-linux-gnu": ["@platforms//os:linux", "@platforms//cpu:aarch64"],
+    "x86_64-unknown-linux-gnu": ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    "x86_64-pc-windows-gnullvm": ["@platforms//os:windows", "@platforms//cpu:x86_64"],
+}
+
+def _select_expression(tool, triples):
+    branches = [
+        '    ":cfg_%s": ":%s_%s",' % (triple, tool, triple)
+        for triple in triples
+        if triple in _TRIPLE_CONSTRAINTS
+    ]
+    return "select({\n%s\n})" % "\n".join(branches)
+
+def _config_settings(triples):
+    out = []
+    for triple in triples:
+        constraints = _TRIPLE_CONSTRAINTS.get(triple)
+        if not constraints:
+            continue
+        out.append(
+            """
+config_setting(
+    name = "cfg_{triple}",
+    constraint_values = [{constraints}],
+)
+""".format(
+                triple = triple,
+                constraints = ", ".join([repr(value) for value in constraints]),
+            ),
+        )
+    return "".join(out)
 
 def _prebuilt_tool_repository_impl(rctx):
     tool = rctx.attr.tool
@@ -79,7 +100,7 @@ filegroup(
 
     rctx.file(
         "BUILD.bazel",
-        """{filegroups}
+        """{filegroups}{config_settings}
 alias(
     name = "{tool}",
     actual = {select},
@@ -87,8 +108,9 @@ alias(
 )
 """.format(
             filegroups = "".join(filegroups),
+            config_settings = _config_settings(triples),
             tool = tool,
-            select = _select_expression(tool),
+            select = _select_expression(tool, triples),
         ),
     )
 

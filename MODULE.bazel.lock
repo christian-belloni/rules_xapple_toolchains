@@ -269,6 +269,30 @@
   },
   "selectedYankedVersions": {},
   "moduleExtensions": {
+    "//tools:prebuilt_tools.bzl%prebuilt_tools": {
+      "general": {
+        "bzlTransitiveDigest": "VHrowkp3gkuj6Yc4oxcQTnnoZhhn1dj5Hb6NrvAT3Fs=",
+        "usagesDigest": "nTfc6jdwyejpLjM2M2hGvQ9Mj00nGlRV7WMXPX/nETc=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "xapple_tools": {
+            "repoRuleId": "@@//tools:prebuilt_tools.bzl%prebuilt_tool_repository",
+            "attributes": {
+              "tool": "actool",
+              "version": "0.0.1",
+              "triples": [
+                "aarch64-unknown-linux-gnu"
+              ],
+              "urls": {
+                "aarch64-unknown-linux-gnu": "file:///private/var/folders/52/l1466x8s7914dfsdsry4t1d80000gn/T/opencode/prebuilt_musl/actool-0.0.1-aarch64-unknown-linux-musl.tar.gz"
+              },
+              "url_template": "",
+              "sha256s": {}
+            }
+          }
+        }
+      }
+    },
     "@@rules_kotlin+//src/main/starlark/core/repositories:bzlmod_setup.bzl%rules_kotlin_extensions": {
       "general": {
         "bzlTransitiveDigest": "WDuVCwqV73DvcHB5Of+02lhUZgPxr9MqtpvMRyUi0eQ=",

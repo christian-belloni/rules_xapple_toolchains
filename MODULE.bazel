@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.0.2",
+    version = "0.0.3",
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -57,12 +57,6 @@ rust_toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl",
 rust_toolchains.toolchain(
     name = "xapple_rust_toolchains",
     edition = "2024",
-    # Keep the published Linux tools self-contained: actiond's minimal runtime
-    # has no libgcc_s for Rust's unwinder.
-    extra_rustc_flags = {
-        "aarch64-unknown-linux-gnu": ["-C", "target-feature=+crt-static"],
-        "x86_64-unknown-linux-gnu": ["-C", "target-feature=+crt-static"],
-    },
 )
 use_repo(rust_toolchains, "xapple_rust_toolchains")
 register_toolchains("@xapple_rust_toolchains//...")
@@ -70,7 +64,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 # Prebuilt xapple_tools binaries (actool). The release workflow publishes them
 # as `actool-<version>-<triple>.tar.gz` on GitHub releases.
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
-prebuilt.tool(name = "xapple_tools", version = "0.0.2")
+prebuilt.tool(name = "xapple_tools", version = "0.0.3")
 use_repo(prebuilt, "xapple_tools")
 
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
