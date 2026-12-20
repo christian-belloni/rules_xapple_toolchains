@@ -12,10 +12,17 @@ filegroup(
 
 genrule(
     name = "swiftc_version",
-    srcs = [":essentials"],
+    srcs = [
+        ":essentials",
+        "@swift_cxx_runtime_aarch64//:libs",
+        "@swift_cxx_runtime_aarch64//:libstdcxx",
+    ],
     tools = [":swiftc"],
     outs = ["swiftc_version.txt"],
-    cmd = "$(location :swiftc) --version > $@",
+    cmd = """
+        lib=$(location @swift_cxx_runtime_aarch64//:libstdcxx)
+        LD_LIBRARY_PATH="$${lib%/*}" $(location :swiftc) --version > $@ 2>&1 || true
+    """,
     tags = ["manual"],
 )
 
@@ -25,12 +32,16 @@ genrule(
         "hello.swift",
         ":essentials",
         "@ios_sdk//sysroot",
+        "@swift_cxx_runtime_aarch64//:libs",
+        "@swift_cxx_runtime_aarch64//:libstdcxx",
     ],
     tools = [":swiftc"],
     outs = ["hello.o"],
     cmd = """
         sdk=$(location @ios_sdk//sysroot)
-        $(location :swiftc) \
+        if [ -d "$$sdk" ]; then echo "SDK dir exists: $$sdk" >&2; else echo "SDK dir missing: $$sdk" >&2; ls external | grep -i ios >&2 || true; fi
+        lib=$(location @swift_cxx_runtime_aarch64//:libstdcxx)
+        LD_LIBRARY_PATH="$${lib%/*}" $(location :swiftc) \
             -target arm64-apple-ios18.0 \
             -sdk "$$sdk" \
             -I "$$sdk/usr/lib/swift" \

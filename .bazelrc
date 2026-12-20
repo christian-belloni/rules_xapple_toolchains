@@ -8,7 +8,7 @@ build:actiond --remote_upload_local_results=false
 build:actiond --noremote_cache_compression
 build:actiond --extra_execution_platforms=@llvm//platforms:linux_aarch64
 build:actiond --remote_default_exec_properties=requires-bash=
-build:actiond --remote_default_exec_properties=libc=glibc2.35
+build:actiond --remote_default_exec_properties=libc=glibc2.39
 # Unsigned bundles may be built remotely (see the rules_apple patch).
 # rules_python's default launcher starts with `#!/usr/bin/env python3`, which
 # actiond's minimal `env` shim cannot dispatch. The script bootstrap uses bash.
