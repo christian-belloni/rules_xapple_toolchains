@@ -89,11 +89,17 @@ jobs:
             platform: --platforms=//platforms:macos_x86_64
             triple: x86_64-apple-darwin
           - os: ubuntu-24.04-arm
-            platform: --platforms=@rules_rs//rs/platforms:aarch64-unknown-linux-musl
-            triple: aarch64-unknown-linux-musl
+            platform: --platforms=@llvm//platforms:linux_aarch64
+            triple: aarch64-unknown-linux-gnu
           - os: ubuntu-latest
-            platform: --platforms=@rules_rs//rs/platforms:x86_64-unknown-linux-musl
-            triple: x86_64-unknown-linux-musl
+            platform: --platforms=@llvm//platforms:linux_x86_64
+            triple: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            platform: >-
+              --platforms=@rules_rs//rs/platforms:x86_64-pc-windows-gnullvm
+              --extra_toolchains=@llvm//toolchain:all
+              --@rules_rust//rust/settings:experimental_use_cc_common_link=True
+            triple: x86_64-pc-windows-gnullvm
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

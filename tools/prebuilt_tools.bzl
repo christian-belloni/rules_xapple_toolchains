@@ -13,7 +13,7 @@ prebuilt = use_extension(
     "@rules_xapple_toolchains//tools:prebuilt_tools.bzl",
     "prebuilt_tools",
 )
-prebuilt.tool(name = "xapple_tools", version = "0.0.1")
+prebuilt.tool(name = "xapple_tools", version = "0.0.2")
 use_repo(prebuilt, "xapple_tools")
 ```
 """
@@ -23,23 +23,27 @@ _DEFAULT_URL_TEMPLATE = (
     "releases/download/v{version}/{tool}-{version}-{triple}.tar.gz"
 )
 
-# Triples we publish. Windows is not supported by the Apple toolchain layer.
+# Triples we publish.
 SUPPORTED_TRIPLES = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
-    "aarch64-unknown-linux-musl",
-    "x86_64-unknown-linux-musl",
+    "aarch64-unknown-linux-gnu",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-gnullvm",
 ]
 
 def _select_expression(tool):
     return """select({
     "@platforms//os:linux": select({
-        "@platforms//cpu:aarch64": ":{tool}_aarch64-unknown-linux-musl",
-        "@platforms//cpu:x86_64": ":{tool}_x86_64-unknown-linux-musl",
+        "@platforms//cpu:aarch64": ":{tool}_aarch64-unknown-linux-gnu",
+        "@platforms//cpu:x86_64": ":{tool}_x86_64-unknown-linux-gnu",
     }),
     "@platforms//os:macos": select({
         "@platforms//cpu:aarch64": ":{tool}_aarch64-apple-darwin",
         "@platforms//cpu:x86_64": ":{tool}_x86_64-apple-darwin",
+    }),
+    "@platforms//os:windows": select({
+        "@platforms//cpu:x86_64": ":{tool}_x86_64-pc-windows-gnullvm",
     }),
 })""".format(tool = tool)
 
