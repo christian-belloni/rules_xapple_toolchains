@@ -64,7 +64,15 @@ register_toolchains("@xapple_rust_toolchains//...")
 # Prebuilt xapple_tools binaries (actool). The release workflow publishes them
 # as `actool-<version>-<triple>.tar.gz` on GitHub releases.
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
-prebuilt.tool(name = "xapple_tools", version = "0.0.4")
+prebuilt.tool(
+    name = "xapple_tools",
+    version = "0.0.4",
+    triples = [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "aarch64-unknown-linux-musl",
+    ],
+)
 use_repo(prebuilt, "xapple_tools")
 
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")

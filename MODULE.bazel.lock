@@ -271,21 +271,21 @@
   "moduleExtensions": {
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
-        "bzlTransitiveDigest": "VHrowkp3gkuj6Yc4oxcQTnnoZhhn1dj5Hb6NrvAT3Fs=",
-        "usagesDigest": "nTfc6jdwyejpLjM2M2hGvQ9Mj00nGlRV7WMXPX/nETc=",
+        "bzlTransitiveDigest": "FZEjMtf2QzpLsUoO55BJLIRD9+Rq0XtLVgJIMMmBe3Y=",
+        "usagesDigest": "Xc3zm5zAmd4ISVCSJzHm/xkGk2230Qh+WvS9tD5/JGk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
             "repoRuleId": "@@//tools:prebuilt_tools.bzl%prebuilt_tool_repository",
             "attributes": {
               "tool": "actool",
-              "version": "0.0.1",
+              "version": "0.0.4",
               "triples": [
-                "aarch64-unknown-linux-gnu"
+                "aarch64-apple-darwin",
+                "x86_64-apple-darwin",
+                "aarch64-unknown-linux-musl"
               ],
-              "urls": {
-                "aarch64-unknown-linux-gnu": "file:///private/var/folders/52/l1466x8s7914dfsdsry4t1d80000gn/T/opencode/prebuilt_musl/actool-0.0.1-aarch64-unknown-linux-musl.tar.gz"
-              },
+              "urls": {},
               "url_template": "",
               "sha256s": {}
             }
