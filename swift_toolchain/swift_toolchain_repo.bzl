@@ -1,12 +1,60 @@
-"""Linux Swift toolchain with the iPhoneOS standard library staged in.
+"""Linux Swift toolchain with the Darwin standard libraries staged in.
 
 rules_swift derives the compiler resource directory from the Swift driver
 (`<root>/usr/lib/swift`). The Linux toolchain only ships `host` and `linux`
 there, so a Darwin target cannot find its standard library. This rule
-downloads the Linux toolchain and extracts `iPhoneOS.sdk/usr/lib/swift` from
-the SDK archive into `usr/lib/swift/iphoneos`, which is where the frontend
-looks for an iOS target.
+downloads the Linux toolchain and stages the Darwin standard libraries next
+to it under Swift's platform directory names:
+
+- `iphoneos` from the iPhoneOS SDK archive (`XAPPLE_IPHONEOS_SDK_URL` /
+  `XAPPLE_IPHONEOS_SDK_SHA256`).
+- `macosx` from the MacOSX SDK archive (`XAPPLE_MACOS_SDK_URL` /
+  `XAPPLE_MACOS_SDK_SHA256`), or from the host Xcode when running on macOS.
 """
+
+def _stage_sdk_from_archive(rctx, env_prefix, platform_dir):
+    url = rctx.os.environ.get(env_prefix + "_URL", "")
+    sha256 = rctx.os.environ.get(env_prefix + "_SHA256", "")
+    if not url or not sha256:
+        return False
+
+    archive = platform_dir + ".sdk.tar.gz"
+    rctx.download(url = url, sha256 = sha256, output = archive)
+    rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
+    result = rctx.execute([
+        "tar",
+        "-xzf",
+        archive,
+        "-C",
+        "usr/lib/swift/" + platform_dir,
+        # <SDK>.sdk/usr/lib/swift/<rest> -> <rest>
+        "--strip-components=4",
+        "*/usr/lib/swift",
+    ])
+    if result.return_code != 0:
+        fail("extracting the %s Swift stdlib failed: %s" % (platform_dir, result.stderr))
+    rctx.execute(["rm", "-f", archive])
+    return True
+
+def _stage_host_macos_stdlib(rctx):
+    if not rctx.os.name.startswith("mac os"):
+        return False
+    result = rctx.execute(
+        ["/usr/bin/xcrun", "--sdk", "macosx", "--show-sdk-path"],
+        environment = {
+            "DEVELOPER_DIR": rctx.os.environ.get("DEVELOPER_DIR", ""),
+        },
+    )
+    if result.return_code != 0 or not result.stdout.strip():
+        return False
+    sdk_path = result.stdout.strip()
+    if not rctx.path(sdk_path + "/usr/lib/swift").exists:
+        return False
+    rctx.execute(["mkdir", "-p", "usr/lib/swift"])
+    # The SDK's usr/lib/swift is the macOS standard library itself; the
+    # compiler looks for it under the "macosx" platform directory.
+    rctx.symlink(sdk_path + "/usr/lib/swift", "usr/lib/swift/macosx")
+    return True
 
 def _swift_toolchain_repo_impl(rctx):
     rctx.download_and_extract(
@@ -16,34 +64,15 @@ def _swift_toolchain_repo_impl(rctx):
     )
     rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
 
-    sdk_url = rctx.os.environ.get("XAPPLE_IPHONEOS_SDK_URL", "")
-    sdk_sha256 = rctx.os.environ.get("XAPPLE_IPHONEOS_SDK_SHA256", "")
-    if not sdk_url or not sdk_sha256:
-        # Keep the repository usable for Linux-only builds.
-        return
+    # Keep the repository usable for Linux-only builds when no SDK is
+    # configured.
+    if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos"):
+        # rules_swift refers to the platform as "ios"; the compiler uses
+        # "iphoneos". Expose both names.
+        rctx.symlink("iphoneos", "usr/lib/swift/ios")
 
-    rctx.download(
-        url = sdk_url,
-        sha256 = sdk_sha256,
-        output = "iPhoneOS.sdk.tar.gz",
-    )
-    rctx.execute(["mkdir", "-p", "usr/lib/swift/iphoneos"])
-    result = rctx.execute([
-        "tar",
-        "-xzf",
-        "iPhoneOS.sdk.tar.gz",
-        "-C",
-        "usr/lib/swift/iphoneos",
-        # iPhoneOS.sdk/usr/lib/swift/<rest> -> <rest>
-        "--strip-components=4",
-        "iPhoneOS.sdk/usr/lib/swift",
-    ])
-    if result.return_code != 0:
-        fail("extracting the iPhoneOS Swift stdlib failed: %s" % result.stderr)
-    # rules_swift refers to the platform as "ios"; the compiler may use
-    # "iphoneos". Expose both names.
-    rctx.symlink("iphoneos", "usr/lib/swift/ios")
-    rctx.execute(["rm", "-f", "iPhoneOS.sdk.tar.gz"])
+    if not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
+        _stage_host_macos_stdlib(rctx)
 
 swift_toolchain_repo = repository_rule(
     implementation = _swift_toolchain_repo_impl,
@@ -53,5 +82,12 @@ swift_toolchain_repo = repository_rule(
         "strip_prefix": attr.string(mandatory = True),
         "urls": attr.string_list(mandatory = True),
     },
-    doc = "Downloads the Linux Swift toolchain and stages the iPhoneOS stdlib.",
+    environ = [
+        "DEVELOPER_DIR",
+        "XAPPLE_IPHONEOS_SDK_SHA256",
+        "XAPPLE_IPHONEOS_SDK_URL",
+        "XAPPLE_MACOS_SDK_SHA256",
+        "XAPPLE_MACOS_SDK_URL",
+    ],
+    doc = "Downloads the Linux Swift toolchain and stages the Darwin stdlibs.",
 )

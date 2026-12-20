@@ -1,0 +1,13 @@
+--- a/tools/worker/swift_runner.cc
++++ b/tools/worker/swift_runner.cc
+@@ -704,6 +704,10 @@
+     if (absl::ConsumePrefix(&wrapped_arg, "-macro-expansion-dir=")) {
+       std::string macro_expansion_dir(wrapped_arg);
+       std::filesystem::create_directories(macro_expansion_dir);
++      // Some remote executors (e.g. actiond) drop empty tree artifacts, which
++      // makes the declared output missing. Keep a marker file so the
++      // directory is always non-empty.
++      std::ofstream(macro_expansion_dir + "/.keep").close();
+ #if __APPLE__
+       job_env_["TMPDIR"] = macro_expansion_dir;
+ #else

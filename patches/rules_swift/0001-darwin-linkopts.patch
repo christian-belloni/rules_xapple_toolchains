@@ -1,0 +1,30 @@
+--- a/swift/toolchains/swift_toolchain.bzl
++++ b/swift/toolchains/swift_toolchain.bzl
+@@ -808,6 +808,27 @@
+             ctx.attr.linkopts,
+             ctx.files.linker_inputs,
+         )
++    elif ctx.attr.os in ("macos", "ios"):
++        # On Darwin the Swift runtime comes from the OS or the SDK, not from
++        # the toolchain root. The Unix defaults below (`-lstdc++`, `-lrt`,
++        # `-ldl`, `-static-libgcc`, `swiftrt.o`, GNU ld flags and rpaths) are
++        # Linux/ELF specific and are rejected by the Darwin linker.
++        #
++        # The standard library is staged in the toolchain under Swift's
++        # platform directory names, which differ from Bazel's OS names.
++        platform_dir = {"ios": "iphoneos", "macos": "macosx"}.get(
++            ctx.attr.os,
++            ctx.attr.os,
++        )
++        darwin_linkopts = list(ctx.attr.linkopts)
++        darwin_linkopts.append(
++            "-L{}/lib/swift/{}".format(toolchain_root, platform_dir),
++        )
++        swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
++            ctx.label,
++            darwin_linkopts,
++            ctx.files.linker_inputs,
++        )
+     else:
+         (
+             swift_linkopts_cc_info,

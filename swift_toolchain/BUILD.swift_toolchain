@@ -23,9 +23,30 @@ filegroup(
         [
             "usr/bin/swift*",
             "usr/lib/swift/host/**",
+            "usr/lib/swift/iphoneos/**",
             "usr/lib/swift/linux/**",
+            "usr/lib/swift/macosx/**",
+            "usr/lib/swift/shims/**",
             "usr/lib/clang/**/include/**",
         ],
+        allow_empty = True,
+    ),
+)
+
+# The Darwin Swift runtime stubs the linker resolves autolink entries
+# (-lswiftCore, -lswift_Concurrency, ...) against.
+filegroup(
+    name = "ios_runtime",
+    srcs = glob(
+        ["usr/lib/swift/iphoneos/*.tbd"],
+        allow_empty = True,
+    ),
+)
+
+filegroup(
+    name = "macos_runtime",
+    srcs = glob(
+        ["usr/lib/swift/macosx/*.tbd"],
         allow_empty = True,
     ),
 )
