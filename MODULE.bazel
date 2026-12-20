@@ -111,8 +111,8 @@ crate.from_cargo(
 use_repo(crate, "xapple_crates")
 
 # Linux Swift compiler used for the Swift cross-compilation spike.
-http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-http_archive(
+swift_toolchain_repo = use_repo_rule("//swift_toolchain:swift_toolchain_repo.bzl", "swift_toolchain_repo")
+swift_toolchain_repo(
     name = "swift_linux_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
     sha256 = "307772afcc0b9501faa4797eb4197076facf5768593a0d8d2b83615c95b0040e",
