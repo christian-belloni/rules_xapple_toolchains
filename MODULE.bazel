@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.0.3",
+    version = "0.0.4",
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -64,7 +64,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 # Prebuilt xapple_tools binaries (actool). The release workflow publishes them
 # as `actool-<version>-<triple>.tar.gz` on GitHub releases.
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
-prebuilt.tool(name = "xapple_tools", version = "0.0.3")
+prebuilt.tool(name = "xapple_tools", version = "0.0.4")
 use_repo(prebuilt, "xapple_tools")
 
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
@@ -82,6 +82,8 @@ crate.from_cargo(
         "aarch64-apple-ios-sim",
         "aarch64-unknown-linux-gnu",
         "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-musl",
+        "x86_64-unknown-linux-musl",
     ],
 )
 use_repo(crate, "xapple_crates")

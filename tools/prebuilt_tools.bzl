@@ -27,17 +27,16 @@ _DEFAULT_URL_TEMPLATE = (
 SUPPORTED_TRIPLES = [
     "aarch64-apple-darwin",
     "x86_64-apple-darwin",
-    "aarch64-unknown-linux-gnu",
-    "x86_64-unknown-linux-gnu",
-    "x86_64-pc-windows-gnullvm",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-musl",
 ]
 
 # Constraints each published triple matches.
 _TRIPLE_CONSTRAINTS = {
     "aarch64-apple-darwin": ["@platforms//os:macos", "@platforms//cpu:aarch64"],
     "x86_64-apple-darwin": ["@platforms//os:macos", "@platforms//cpu:x86_64"],
-    "aarch64-unknown-linux-gnu": ["@platforms//os:linux", "@platforms//cpu:aarch64"],
-    "x86_64-unknown-linux-gnu": ["@platforms//os:linux", "@platforms//cpu:x86_64"],
+    "aarch64-unknown-linux-musl": ["@platforms//os:linux", "@platforms//cpu:aarch64"],
+    "x86_64-unknown-linux-musl": ["@platforms//os:linux", "@platforms//cpu:x86_64"],
     "x86_64-pc-windows-gnullvm": ["@platforms//os:windows", "@platforms//cpu:x86_64"],
 }
 
