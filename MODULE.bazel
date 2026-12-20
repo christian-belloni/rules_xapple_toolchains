@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.1.0",
+    version = "0.0.1",
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -12,6 +12,7 @@ bazel_dep(name = "rules_swift", version = "4.4.0")
 bazel_dep(name = "rules_apple", version = "5.5.0")
 bazel_dep(name = "rules_python", version = "1.8.0")
 bazel_dep(name = "llvm", version = "0.8.27")
+bazel_dep(name = "rules_rs", version = "0.2.7")
 
 single_version_override(
     module_name = "llvm",
@@ -47,3 +48,39 @@ register_toolchains("@llvm_toolchains//:all")
 
 register_toolchains("//toolchains:mac_tools_linux")
 register_toolchains("//toolchains:linux_test_toolchain")
+
+# Rust tools for xapple_tools, built hermetically with rules_rs.
+rust_toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
+rust_toolchains.toolchain(
+    name = "xapple_rust_toolchains",
+    edition = "2024",
+)
+use_repo(rust_toolchains, "xapple_rust_toolchains")
+register_toolchains("@xapple_rust_toolchains//...")
+
+# Prebuilt xapple_tools binaries (actool). The release workflow publishes them
+# as `actool-<version>-<triple>.tar.gz` on GitHub releases.
+prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
+prebuilt.tool(name = "xapple_tools", version = "0.0.1")
+use_repo(prebuilt, "xapple_tools")
+
+rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
+use_repo(rules_rust, "rules_rust")
+
+crate = use_extension("@rules_rs//rs:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "xapple_crates",
+    cargo_lock = "//xapple_tools:Cargo.lock",
+    cargo_toml = "//xapple_tools:Cargo.toml",
+    platform_triples = [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "aarch64-apple-ios",
+        "aarch64-apple-ios-sim",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-musl",
+        "x86_64-unknown-linux-musl",
+    ],
+)
+use_repo(crate, "xapple_crates")

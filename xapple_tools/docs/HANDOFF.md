@@ -1,7 +1,7 @@
 # Handoff: actool writer work
 
-State for continuing in a fresh session. Everything below is committed on
-`main`.
+State for continuing in a fresh session. The commit table covers `main`; the
+working-tree section lists uncommitted progress.
 
 ## Where we are
 
@@ -17,9 +17,49 @@ State for continuing in a fresh session. Everything below is committed on
 | `815c5e8` | Writer experiment notes |
 | `f37c064` | A3: minimal CARHEADER synthesis |
 
-`cargo test --manifest-path xapple_tools/Cargo.toml` is green (11 tests).
-`assetutil --info` accepts archives rewritten by our Rust writer, including
-ones with a minimal `CARHEADER`.
+Working tree (not committed yet):
+
+- A4: hand-built `ISTC` writer in
+  `xapple_tools/crates/actool/src/rendition.rs`, plus key, `KEYFORMAT`,
+  `FACETKEYS` and `BITMAPKEYS` writers and
+  `actool --xapple-pack-image <png> <name> <out.car>` (uncompressed BGRA
+  `MLEC` payload, PNG input via `xapple_tools/crates/actool/src/image.rs`).
+- A5: `.xcassets` parser (`catalog.rs`), multi-rendition packer (`pack.rs`)
+  with dark appearances, color `RLOC` renditions and sorted trees, and an
+  actool-compatible `--compile <dir> ...` CLI. Image/color output matches
+  actool structurally.
+- A6: macOS app icon compilation: nine-token key format, `SISM` multisize
+  records, packed BGRA atlases with `KLNI` links for small icons, direct
+  bitmaps for larger ones, derived `BITMAPKEYS` masks and `<AppIcon>.icns`
+  output (`icns.rs`).
+- A7: iOS app icon compilation with the iOS key format
+  (`appearance, localization, scale, idiom, subtype, dimension2, identifier,
+  element, part`), one `SISM` + bitmap per target idiom, and a
+  `CFBundleIcons` partial plist.
+- A8: shared atlas packing for ordinary images and small icons (one
+  `ZZZZPackedAsset` atlas per appearance/scale, `KLNI` links with the
+  appearance token), matching actool's rendition-key structure on both
+  macOS and iOS.
+- A9: LZFSE-compressed `MLEC` payloads (compression type 4 when smaller than
+  raw) and loose iOS icon PNGs (`AppIcon60x60@2x.png`,
+  `AppIcon76x76@2x~ipad.png`) with the `CFBundleIconFiles` partial plist.
+- Bazel: `xapple_tools` is now also built by rules_rs (`rules_rs 0.2.7`,
+  stable toolchain, edition 2024) with `rust_binary`/`rust_test` targets, and
+  actool is wired into rules_apple's Mac tools toolchain as the
+  `xctoolrunner` dispatcher (`//toolchains:mac_tools_linux`). A macOS-exec
+  `HelloImageset` bundle builds through it; the actiond cold-cache build is
+  currently blocked by a hermetic-llvm exec-toolchain issue. Loose `AppIcon*.png` files are still missing.
+- `BomBuilder::add_tree` zero-pads nodes to the declared node size and writes
+  the descriptor key-length tail. Without the padding CoreUI reports
+  "No rendition tree found".
+- Rendition width/height offsets corrected: width is at 12, height at 16.
+
+`cargo test --manifest-path xapple_tools/Cargo.toml` is green (29 tests).
+Packed catalogs are accepted by `assetutil --info` and
+`assetutil --validate-file` (including multisize icon validation) for both
+macOS and iOS key formats, and CoreUI's private `CUICatalog` returns the exact
+expected premultiplied pixels for opaque, translucent, non-square and
+dark-appearance inputs.
 
 ## Environment assumptions
 
@@ -29,36 +69,18 @@ ones with a minimal `CARHEADER`.
   (bash + glibc only). `requires-bash` and `libc=glibc2.35` exec properties.
 - Bazel 9.4.0, Rust nightly via `cargo` on the host.
 
-## Next step: hand-built ISTC rendition
+## Next steps
 
-Goal: assemble a complete minimal `Assets.car` from scratch (no Xcode
-template) containing one BGRA image, and require `assetutil --info` (and
-then `NSImage`) to load it.
-
-Required pieces, in order:
-
-1. `ISTC` writer in `xapple_tools/crates/actool/src/rendition.rs`
-   - header: magic `ISTC`, u32 version = 1, u32 aux, u32 height, u32 width,
-     u32 scale*100, 4CC pixel format (`BGRA`), u32 1, u32 0 (little-endian).
-   - sections: start with the observed footer shape (a length-prefixed
-     name string, a `MLEC` metadata section, and a payload section). Begin
-     with an uncompressed/raw payload if CoreUI accepts it; otherwise port
-     the deepmap2 encoder later.
-2. Key block writer
-   - observed fields: u32 appearance, u32 name-hash-a, u32 name-hash-b,
-     u16 size/role index, u16 scale (little-endian).
-   - `assetutil` reports `NameIdentifier = 36218 = 0x8d7a`, which is the
-     little-endian u32 at key offset 10 for the `Image` key
-     (`55 00 b5 00 00 00 7a 8d`), so hashes are CFString-style values.
-     A hash routine is still needed; until then an experiment can reuse a
-     recorded key block.
-3. Minimal `KEYFORMAT` (`tmfk`, 8 fields, widths `7 13 1 2 3 17 11 12`) and
-   `FACETKEYS` tree mapping the name hash to the name string.
-4. RENDITIONS tree entry: `(value = ISTC block, key = key block)` via
-   `BomBuilder::add_tree`.
-5. Assemble with `BomBuilder`, then:
-   `assetutil --info out.car` must list the asset with the right name,
-   dimensions and pixel format.
+1. Asset identifier derivation: Apple's 16-bit `kCRThemeIdentifierName` value
+   is not reproduced by any standard hash tried so far; the writer currently
+   uses a stable placeholder that CoreUI accepts as long as `FACETKEYS`
+   agrees.
+2. Validate the actool integration through actiond once its exec-toolchain /
+   OOM issue is resolved, and replace `pngcrush` for iOS PNG resources.
+3. `ibtool` for storyboards/xibs, then signing/entitlements and iOS platform
+   support.
+4. App icon "glass" rendering and the other rendition kinds (appearances,
+   localizations).
 
 ## Reproduction commands
 
@@ -77,10 +99,16 @@ cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
 cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
     --xapple-rewrite-car in.car out.car --xapple-minimal-header
 assetutil --info out.car
+
+# Build a minimal archive from one PNG and validate it with Apple's tools:
+cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
+    --xapple-pack-image Image.png Image out.car
+assetutil --info out.car
+assetutil --validate-file out.car
 ```
 
 ## Open questions
 
-See `xapple_tools/docs/actool-observations.md`. The main ones: exact
-`KEYFORMAT` field serialization, name hash algorithm, `ISTC` section layout
-and payload codecs (`dmp2`, CgBI PNG), and icon glass rendering.
+See `xapple_tools/docs/actool-observations.md`. The main ones: the asset
+identifier derivation, payload codecs (`dmp2`, CgBI PNG, LZFSE), multi-leaf
+B+ tree layout, and icon glass rendering.

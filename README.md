@@ -121,9 +121,13 @@ inspect artifacts built through actiond.
 ## Known limitations
 
 - Code signing is not implemented; the bundle is unsigned.
-- Xcode-only resource tools (`actool`, `ibtool`, `momc`, `metal`, `coremlc`,
-  App Intents) are not available on Linux yet. Targets that need them fail at
-  execution; a pluggable provider is planned.
+- `actool` is provided by the Rust implementation in `xapple_tools` and is
+  wired into rules_apple's Mac tools toolchain, where it also acts as the
+  `xctoolrunner` dispatcher. It covers image, color and app icon renditions;
+  other Xcode resource tools (`ibtool`, `momc`, `metal`, `coremlc`, App
+  Intents) are not available on Linux yet and fail at execution.
+- The `xapple_tools` Rust binaries are built hermetically with rules_rs from
+  `xapple_tools/Cargo.lock`; plain `cargo` remains the local development loop.
 - The `Info.plist` Xcode/SDK build metadata fields are empty until the SDK
   manifest is wired into the environment plist tool.
 - Test execution requires a host with a full userland (see above).

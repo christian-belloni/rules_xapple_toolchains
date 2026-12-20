@@ -1,0 +1,170 @@
+"""Downloads prebuilt xapple_tools binaries from GitHub releases.
+
+Every Rust tool is published as `{tool}-{version}-{triple}.tar.gz` on this
+repository's GitHub releases. The extension creates one repository per tool
+that exposes `//:{tool}` as an alias selecting the binary for the current
+platform (the alias is resolved in the exec configuration when the Mac tools
+toolchain consumes it).
+
+Usage in a root MODULE.bazel:
+
+```starlark
+prebuilt = use_extension(
+    "@rules_xapple_toolchains//tools:prebuilt_tools.bzl",
+    "prebuilt_tools",
+)
+prebuilt.tool(name = "xapple_tools", version = "0.0.1")
+use_repo(prebuilt, "xapple_tools")
+```
+"""
+
+_DEFAULT_URL_TEMPLATE = (
+    "https://github.com/christian-belloni/rules_xapple_toolchains/" +
+    "releases/download/v{version}/{tool}-{version}-{triple}.tar.gz"
+)
+
+# Triples we publish. Windows is not supported by the Apple toolchain layer.
+SUPPORTED_TRIPLES = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "aarch64-unknown-linux-musl",
+    "x86_64-unknown-linux-musl",
+]
+
+def _select_expression(tool):
+    return """select({
+    "@platforms//os:linux": select({
+        "@platforms//cpu:aarch64": ":{tool}_aarch64-unknown-linux-musl",
+        "@platforms//cpu:x86_64": ":{tool}_x86_64-unknown-linux-musl",
+    }),
+    "@platforms//os:macos": select({
+        "@platforms//cpu:aarch64": ":{tool}_aarch64-apple-darwin",
+        "@platforms//cpu:x86_64": ":{tool}_x86_64-apple-darwin",
+    }),
+})""".format(tool = tool)
+
+def _prebuilt_tool_repository_impl(rctx):
+    tool = rctx.attr.tool
+    version = rctx.attr.version
+    triples = rctx.attr.triples
+    url_template = rctx.attr.url_template or _DEFAULT_URL_TEMPLATE
+
+    filegroups = []
+    for triple in triples:
+        url = rctx.attr.urls.get(triple)
+        if not url:
+            if not version:
+                fail("Either `urls` or `version` must be set for prebuilt_tools.tool()")
+            url = url_template.format(version = version, triple = triple, tool = tool)
+        sha256 = rctx.attr.sha256s.get(triple, "")
+        destination = "bin/" + triple
+        rctx.download_and_extract(url = url, sha256 = sha256, output = destination)
+        binary = destination + "/" + tool
+        if not rctx.path(binary).exists:
+            fail("No %s found in the archive for %s" % (tool, triple))
+        rctx.execute(["chmod", "+x", binary])
+        filegroups.append(
+            """
+filegroup(
+    name = "{tool}_{triple}",
+    srcs = ["{binary}"],
+    visibility = ["//visibility:public"],
+)
+""".format(tool = tool, triple = triple, binary = binary),
+        )
+
+    rctx.file(
+        "BUILD.bazel",
+        """{filegroups}
+alias(
+    name = "{tool}",
+    actual = {select},
+    visibility = ["//visibility:public"],
+)
+""".format(
+            filegroups = "".join(filegroups),
+            tool = tool,
+            select = _select_expression(tool),
+        ),
+    )
+
+prebuilt_tool_repository = repository_rule(
+    implementation = _prebuilt_tool_repository_impl,
+    attrs = {
+        "sha256s": attr.string_dict(
+            doc = "Optional SHA-256 of the archive, keyed by triple.",
+        ),
+        "tool": attr.string(
+            doc = "Binary name, e.g. actool.",
+            mandatory = True,
+        ),
+        "triples": attr.string_list(
+            doc = "Platform triples to download.",
+            default = SUPPORTED_TRIPLES,
+        ),
+        "url_template": attr.string(
+            doc = "URL template with {version}, {triple} and {tool} placeholders.",
+        ),
+        "urls": attr.string_dict(
+            doc = "Optional archive URL, keyed by triple (useful for local testing).",
+        ),
+        "version": attr.string(
+            doc = "Release version, e.g. 0.0.1.",
+        ),
+    },
+    doc = "Downloads prebuilt xapple tool binaries for every platform.",
+)
+
+_tool_tag = tag_class(
+    attrs = {
+        "name": attr.string(
+            doc = "Repository name to generate.",
+            default = "xapple_tools",
+        ),
+        "sha256s": attr.string_dict(
+            doc = "Optional SHA-256 of the archive, keyed by triple.",
+        ),
+        "tool": attr.string(
+            doc = "Binary name to expose.",
+            default = "actool",
+        ),
+        "triples": attr.string_list(
+            doc = "Platform triples to download.",
+            default = SUPPORTED_TRIPLES,
+        ),
+        "url_template": attr.string(
+            doc = "URL template with {version}, {triple} and {tool} placeholders.",
+        ),
+        "urls": attr.string_dict(
+            doc = "Optional archive URL, keyed by triple.",
+        ),
+        "version": attr.string(
+            doc = "Release version, e.g. 0.0.1.",
+        ),
+    },
+    doc = "Declares a prebuilt xapple tool repository.",
+)
+
+def _prebuilt_tools_extension_impl(mctx):
+    # The root module's declaration wins; otherwise use the first one seen.
+    selected = {}
+    for module in mctx.modules:
+        for tag in module.tags.tool:
+            if module.is_root or tag.name not in selected:
+                selected[tag.name] = tag
+    for name, tag in selected.items():
+        prebuilt_tool_repository(
+            name = name,
+            tool = tag.tool,
+            version = tag.version,
+            triples = tag.triples,
+            urls = tag.urls,
+            url_template = tag.url_template,
+            sha256s = tag.sha256s,
+        )
+
+prebuilt_tools = module_extension(
+    implementation = _prebuilt_tools_extension_impl,
+    tag_classes = {"tool": _tool_tag},
+    doc = "Provides prebuilt xapple_tools binaries for the exec platform.",
+)

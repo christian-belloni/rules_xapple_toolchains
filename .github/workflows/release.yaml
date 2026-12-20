@@ -1,0 +1,142 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Existing tag to release
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish source archive
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Resolve tag
+        id: tag
+        run: echo "name=${{ inputs.tag_name || github.ref_name }}" >> "$GITHUB_OUTPUT"
+      - name: Build source archive
+        run: |
+          tag="${{ steps.tag.outputs.name }}"
+          version="${tag#v}"
+          mkdir -p dist
+          git archive \
+            --format=tar.gz \
+            --prefix="rules_xapple_toolchains-${version}/" \
+            --output="dist/rules_xapple_toolchains-${version}.tar.gz" \
+            "$tag"
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${{ steps.tag.outputs.name }}"
+          version="${tag#v}"
+          source="rules_xapple_toolchains-${version}.tar.gz"
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${source}"
+          integrity="sha256-$(openssl dgst -sha256 -binary "dist/${source}" | openssl base64 -A)"
+
+          {
+            echo "## Installation"
+            echo
+            echo '```starlark'
+            echo "bazel_dep(name = \"rules_xapple_toolchains\", version = \"${version}\")"
+            echo
+            echo "archive_override("
+            echo "    module_name = \"rules_xapple_toolchains\","
+            echo "    integrity = \"${integrity}\","
+            echo "    strip_prefix = \"rules_xapple_toolchains-${version}\","
+            echo "    urls = [\"${url}\"],"
+            echo ")"
+            echo '```'
+            echo
+            echo "Prebuilt \`actool\` binaries for every supported platform are attached below."
+          } > notes.md
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "dist/${source}" --clobber
+          else
+            gh release create "$tag" "dist/${source}" \
+              --title "$tag" \
+              --notes-file notes.md \
+              --generate-notes \
+              --verify-tag
+          fi
+
+  binaries:
+    name: Binary actool (${{ matrix.triple }})
+    needs: release
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            triple: aarch64-apple-darwin
+          - os: macos-latest
+            platform: --platforms=//platforms:macos_x86_64
+            triple: x86_64-apple-darwin
+          - os: ubuntu-24.04-arm
+            platform: --platforms=@rules_rs//rs/platforms:aarch64-unknown-linux-musl
+            triple: aarch64-unknown-linux-musl
+          - os: ubuntu-latest
+            platform: --platforms=@rules_rs//rs/platforms:x86_64-unknown-linux-musl
+            triple: x86_64-unknown-linux-musl
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag_name || github.ref_name }}
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: rules_xapple_toolchains-${{ runner.os }}
+          external-cache: true
+          repository-cache: true
+      - name: Build
+        run: bazel build -c opt //xapple_tools/crates/actool:actool ${{ matrix.platform }}
+      - name: Package
+        shell: bash
+        run: |
+          tag="${{ inputs.tag_name || github.ref_name }}"
+          version="${tag#v}"
+          mkdir -p dist
+          cp bazel-bin/xapple_tools/crates/actool/actool dist/actool
+          files=(actool)
+          if [ -f LICENSE ]; then
+            cp LICENSE dist/
+            files+=(LICENSE)
+          fi
+          tar -C dist -czf "dist/actool-${version}-${{ matrix.triple }}.tar.gz" "${files[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: actool-${{ matrix.triple }}
+          path: dist/*.tar.gz
+
+  attach:
+    name: Attach actool binaries
+    needs: binaries
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+          path: dist
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: dist/*.tar.gz
+          overwrite_files: true
+          tag_name: ${{ inputs.tag_name || github.ref_name }}

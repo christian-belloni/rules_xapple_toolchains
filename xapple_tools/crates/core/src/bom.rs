@@ -79,7 +79,6 @@ pub struct Rendition {
     pub pixel_format: Option<String>,
 }
 
-
 /// Errors produced while reading or writing BOM archives.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BomError {
@@ -253,9 +252,9 @@ impl BomStore {
             } else {
                 0
             };
-            // Bitmap records: version, aux, height, width, scale*100, format.
-            let height = le32(payload, 12).unwrap_or(0);
-            let width = le32(payload, 16).unwrap_or(0);
+            // Bitmap records: version, flags, width, height, scale*100, format.
+            let width = le32(payload, 12).unwrap_or(0);
+            let height = le32(payload, 16).unwrap_or(0);
             let scale = le32(payload, 20).unwrap_or(0);
             let pixel_format = payload
                 .get(24..28)
@@ -579,8 +578,12 @@ impl BomBuilder {
 
     /// Writes a single-leaf B+ tree and registers it as a var. Returns the
     /// descriptor block id.
+    ///
+    /// Nodes are zero padded to the declared node size, which CoreUI requires
+    /// even when the tree has a single small leaf.
     pub fn add_tree(&mut self, name: &str, entries: &[TreeEntry], inline_keys: bool) -> u32 {
-        let mut node = Vec::with_capacity(12 + entries.len() * 8);
+        let node_size = 4096u32;
+        let mut node = Vec::with_capacity(node_size as usize);
         node.extend_from_slice(&1u16.to_be_bytes()); // is_leaf
         node.extend_from_slice(&(entries.len() as u16).to_be_bytes());
         node.extend_from_slice(&0u32.to_be_bytes()); // forward
@@ -589,19 +592,31 @@ impl BomBuilder {
             node.extend_from_slice(&entry.value.to_be_bytes());
             node.extend_from_slice(&entry.key.to_be_bytes());
         }
+        node.resize(node_size as usize, 0);
         let node_id = self.add_block(node);
+
+        // Inline-key trees store raw u32 keys, so there is no key block to
+        // describe. Otherwise record the longest key, matching Xcode.
+        let key_length_hint = if inline_keys {
+            0
+        } else {
+            entries
+                .iter()
+                .filter_map(|entry| self.blocks.get(entry.key as usize))
+                .map(|block| block.len() as u32)
+                .max()
+                .unwrap_or(0)
+        };
 
         let mut descriptor = Vec::with_capacity(29);
         descriptor.extend_from_slice(b"tree");
         descriptor.extend_from_slice(&1u32.to_be_bytes()); // version
         descriptor.extend_from_slice(&node_id.to_be_bytes()); // root node
-        descriptor.extend_from_slice(&4096u32.to_be_bytes()); // node size
+        descriptor.extend_from_slice(&node_size.to_be_bytes()); // node size
         descriptor.extend_from_slice(&(entries.len() as u32).to_be_bytes());
         descriptor.push(if inline_keys { 1 } else { 0 });
-        descriptor.extend_from_slice(
-            &(if inline_keys { 0u32 } else { u32::MAX }).to_be_bytes(),
-        );
         descriptor.extend_from_slice(&0u32.to_be_bytes());
+        descriptor.extend_from_slice(&key_length_hint.to_be_bytes());
         let descriptor_id = self.add_block(descriptor);
         self.add_var(name, descriptor_id);
         descriptor_id
@@ -674,10 +689,11 @@ mod tests {
 
     #[test]
     fn parses_xcode_fixture_when_present() {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../fixtures/actool/simple/expected/Assets.car"
-        );
+        let Some(manifest) = std::env::var_os("CARGO_MANIFEST_DIR") else {
+            return;
+        };
+        let path = std::path::Path::new(&manifest)
+            .join("../../fixtures/actool/simple/expected/Assets.car");
         let Ok(bytes) = std::fs::read(path) else {
             // The Xcode oracle output is recorded on a Mac and not checked in.
             return;
@@ -692,11 +708,11 @@ mod tests {
     }
 
     fn fixture(name: &str) -> Option<BomStore> {
-        let path = format!(
-            "{}/../../fixtures/actool/{}/expected/Assets.car",
-            env!("CARGO_MANIFEST_DIR"),
-            name
-        );
+        let manifest = std::env::var_os("CARGO_MANIFEST_DIR")?;
+        let path = std::path::Path::new(&manifest)
+            .join("../../fixtures/actool")
+            .join(name)
+            .join("expected/Assets.car");
         let bytes = std::fs::read(path).ok()?;
         Some(BomStore::parse(&bytes).expect("parse Xcode fixture"))
     }
@@ -743,11 +759,11 @@ mod tree_tests {
     use super::*;
 
     fn fixture(name: &str) -> Option<BomStore> {
-        let path = format!(
-            "{}/../../fixtures/actool/{}/expected/Assets.car",
-            env!("CARGO_MANIFEST_DIR"),
-            name
-        );
+        let manifest = std::env::var_os("CARGO_MANIFEST_DIR")?;
+        let path = std::path::Path::new(&manifest)
+            .join("../../fixtures/actool")
+            .join(name)
+            .join("expected/Assets.car");
         let bytes = std::fs::read(path).ok()?;
         Some(BomStore::parse(&bytes).expect("parse Xcode fixture"))
     }
@@ -804,35 +820,71 @@ mod tree_tests {
             .collect();
         sizes.sort();
         assert_eq!(sizes, vec![(4, 4, 100), (8, 8, 200)]);
-        assert!(store
-            .renditions()
-            .iter()
-            .all(|rendition| rendition.pixel_format.as_deref() == Some("BGRA")));
+        assert!(
+            store
+                .renditions()
+                .iter()
+                .all(|rendition| rendition.pixel_format.as_deref() == Some("BGRA"))
+        );
+    }
+
+    #[test]
+    fn bitmap_width_precedes_height() {
+        // 8x2 record: width lives at offset 12 and height at offset 16.
+        let mut record = vec![0u8; 64];
+        record[..4].copy_from_slice(b"ISTC");
+        record[4..8].copy_from_slice(&1u32.to_le_bytes());
+        record[12..16].copy_from_slice(&8u32.to_le_bytes());
+        record[16..20].copy_from_slice(&2u32.to_le_bytes());
+        record[20..24].copy_from_slice(&100u32.to_le_bytes());
+        record[24..28].copy_from_slice(b"BGRA");
+        let blocks = vec![record];
+        let bytes = write(1, &blocks, &[]);
+        let store = BomStore::parse(&bytes).expect("parse");
+        let renditions = store.renditions();
+        assert_eq!(renditions.len(), 1);
+        assert_eq!((renditions[0].width, renditions[0].height), (8, 2));
     }
 
     #[test]
     fn builder_writes_parseable_trees() {
         let mut builder = BomBuilder::new();
         let payload = builder.add_block(b"hello".to_vec());
-        builder.add_tree(
+        let key_a = builder.add_block(b"key-a".to_vec());
+        let key_b = builder.add_block(b"key-b".to_vec());
+        let renditions_descriptor = builder.add_tree(
             "RENDITIONS",
             &[
                 TreeEntry {
                     value: payload,
-                    key: 7,
+                    key: key_a,
                 },
-                TreeEntry { value: 1, key: 9 },
+                TreeEntry {
+                    value: 1,
+                    key: key_b,
+                },
             ],
             false,
         );
         builder.add_tree(
             "BITMAPKEYS",
-            &[TreeEntry { value: 2, key: 0xdead }],
+            &[TreeEntry {
+                value: 2,
+                key: 0xdead,
+            }],
             true,
         );
 
         let bytes = builder.build();
         let store = BomStore::parse(&bytes).expect("parse built archive");
+        let descriptor = store.block(renditions_descriptor).expect("descriptor");
+        // The descriptor records the longest key block after the flags byte.
+        assert_eq!(
+            u32::from_be_bytes(descriptor[25..29].try_into().unwrap()),
+            5
+        );
+        let node_id = u32::from_be_bytes(descriptor[8..12].try_into().unwrap());
+        assert_eq!(store.block(node_id).map(<[u8]>::len), Some(4096));
         let renditions = store.tree("RENDITIONS").expect("RENDITIONS");
         assert_eq!(renditions.path_count, 2);
         assert_eq!(renditions.flags, 0);
@@ -841,9 +893,12 @@ mod tree_tests {
             vec![
                 TreeEntry {
                     value: payload,
-                    key: 7
+                    key: key_a
                 },
-                TreeEntry { value: 1, key: 9 },
+                TreeEntry {
+                    value: 1,
+                    key: key_b
+                },
             ]
         );
         for entry in &renditions.entries {
@@ -852,6 +907,12 @@ mod tree_tests {
         let bitmap = store.tree("BITMAPKEYS").expect("BITMAPKEYS");
         assert_eq!(bitmap.flags, 1);
         assert_eq!(bitmap.entries[0].key, 0xdead);
-        assert_eq!(store.blocks()[0], BomBlock { address: 0, length: 0 });
+        assert_eq!(
+            store.blocks()[0],
+            BomBlock {
+                address: 0,
+                length: 0
+            }
+        );
     }
 }
