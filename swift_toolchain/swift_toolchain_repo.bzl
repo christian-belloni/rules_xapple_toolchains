@@ -48,12 +48,35 @@ def _stage_host_macos_stdlib(rctx):
     if result.return_code != 0 or not result.stdout.strip():
         return False
     sdk_path = result.stdout.strip()
-    if not rctx.path(sdk_path + "/usr/lib/swift").exists:
+    sdk_swift = rctx.path(sdk_path + "/usr/lib/swift")
+    if not sdk_swift.exists:
         return False
-    rctx.execute(["mkdir", "-p", "usr/lib/swift"])
+    rctx.execute(["mkdir", "-p", "usr/lib/swift/macosx"])
     # The SDK's usr/lib/swift is the macOS standard library itself; the
-    # compiler looks for it under the "macosx" platform directory.
-    rctx.symlink(sdk_path + "/usr/lib/swift", "usr/lib/swift/macosx")
+    # compiler looks for it under the "macosx" platform directory. Link the
+    # entries one by one so the toolchain-only resources below can be merged
+    # in.
+    for entry in sdk_swift.readdir():
+        name = entry if type(entry) == "string" else entry.basename
+        rctx.symlink(sdk_swift.get_child(name), "usr/lib/swift/macosx/" + name)
+
+    # Swift expects its legacy layouts, compatibility libraries and runtime
+    # dylibs next to the standard library, but Xcode keeps them in the
+    # toolchain rather than the SDK.
+    find_swiftc = rctx.execute(
+        ["/usr/bin/xcrun", "--find", "swiftc"],
+        environment = {
+            "DEVELOPER_DIR": rctx.os.environ.get("DEVELOPER_DIR", ""),
+        },
+    )
+    if find_swiftc.return_code == 0 and find_swiftc.stdout.strip():
+        toolchain_swift = rctx.path(find_swiftc.stdout.strip()).dirname.dirname.get_child("lib").get_child("swift").get_child("macosx")
+        if toolchain_swift.exists:
+            for entry in toolchain_swift.readdir():
+                name = entry if type(entry) == "string" else entry.basename
+                if name.startswith("layouts-") or name.endswith(".dylib") or name.startswith("libswiftCompatibility"):
+                    if not rctx.path("usr/lib/swift/macosx/" + name).exists:
+                        rctx.symlink(toolchain_swift.get_child(name), "usr/lib/swift/macosx/" + name)
     return True
 
 def _swift_toolchain_repo_impl(rctx):

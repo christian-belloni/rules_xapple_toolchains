@@ -125,12 +125,6 @@ toolchain(
 swift_library(
     name = "hello_swift",
     srcs = ["hello.swift"],
-    copts = [
-        # The legacy ObjC layout YAML lives in the Xcode toolchain, not the
-        # SDK archive. It is only needed for ObjC interop ABI compatibility.
-        "-Xfrontend",
-        "-disable-legacy-type-info",
-    ],
 )
 
 # A Swift iOS application: the first end-to-end compile + link of Swift code
@@ -138,19 +132,6 @@ swift_library(
 swift_library(
     name = "hello_app_lib",
     srcs = ["hello_app.swift"],
-    copts = [
-        "-Xfrontend",
-        "-disable-legacy-type-info",
-        # The Xcode toolchain ships the Swift runtime compatibility libraries
-        # for back-deployment; a modern minimum OS does not need them, and they
-        # are not part of the SDK archive.
-        "-Xfrontend",
-        "-disable-autolinking-runtime-compatibility",
-        "-Xfrontend",
-        "-disable-autolinking-runtime-compatibility-concurrency",
-        "-Xfrontend",
-        "-disable-autolinking-runtime-compatibility-dynamic-replacements",
-    ],
 )
 
 ios_application(

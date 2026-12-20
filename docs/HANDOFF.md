@@ -55,7 +55,10 @@ iOS mobile apps, Swift) on a Linux executor.
   then set `XAPPLE_IPHONEOS_SDK_URL` and `XAPPLE_IPHONEOS_SDK_SHA256`.
   A local archive used in development:
   `/private/var/folders/.../opencode/iPhoneOS.sdk.tar.gz`
-  (sha256 `29ea5348647710d6c66dd2b4493cfbed18cd08a0a89bb26407826b31578aa530`).
+  (sha256 `33ae34c4e340108c05213cc5cf2e0cb2207e07a1126aaed1b723cce25676cbd4`).
+  The script also merges the matching Xcode toolchain Swift resources
+  (`layouts-*.yaml`, `libswiftCompatibility*.a`, dylibs) into the SDK's
+  `usr/lib/swift`, because Swift needs them but they are not part of the SDK.
   The macOS Swift stdlib comes from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the
   host Xcode when running on macOS.
 - `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
@@ -126,17 +129,14 @@ How it is wired:
 
 Known issues / constraints:
 
-- Some Swift-for-Darwin pieces live in the Xcode **toolchain**, not the SDK:
-  `layouts-arm64.yaml` and the back-deployment compatibility libraries.
-  Workarounds: `-Xfrontend -disable-legacy-type-info` and
-  `-Xfrontend -disable-autolinking-runtime-compatibility*`.
 - `SDKSettings.json` must stay out of the SDK repositories: when the driver
   learns the SDK name/version, the ClangImporter fails to resolve
   `SwiftShims`. Consequence: `LC_BUILD_VERSION` records a default SDK
   version.
 - rules_apple's `swift_stdlib_tool` (bundles Swift dylibs for
-  back-deployment) needs `DEVELOPER_DIR` and Xcode dylibs. The example uses
-  `minimum_os_version = "26.0"` so rules_apple skips it.
+  back-deployment) needs `DEVELOPER_DIR` and the runtime dylibs, which the
+  SDK archive does not provide. The examples use `minimum_os_version =
+  "26.0"` so rules_apple skips it.
 - Darwin deployment targets come from `minimum_os_version` on the
   `swift_toolchain` (18.0 iOS, 14.0 macOS).
 - `bazel test //xapple_tools/... --config=actiond` currently fails in the
@@ -159,6 +159,10 @@ Next steps:
 - Asset identifier hash is an unknown (placeholder used consistently).
 - Loose Swift toolchain/runtime deps are shipped per action (option B) until
   the actiond runtime image includes libstdc++/libgcc.
+- `//tests/app:macos_application_smoke_test` fails under a plain
+  `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
+  and a macOS target platform has no registered test toolchain. Pre-existing;
+  the release CI does not run it.
 
 ## Useful commands
 

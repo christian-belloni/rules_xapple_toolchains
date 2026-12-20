@@ -38,7 +38,10 @@ filegroup(
 filegroup(
     name = "ios_runtime",
     srcs = glob(
-        ["usr/lib/swift/iphoneos/*.tbd"],
+        [
+            "usr/lib/swift/iphoneos/*.tbd",
+            "usr/lib/swift/iphoneos/libswiftCompatibility*.a",
+        ],
         allow_empty = True,
     ),
 )

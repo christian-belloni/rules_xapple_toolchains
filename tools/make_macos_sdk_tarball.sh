@@ -43,6 +43,34 @@ xcode_version=$(xcodebuild -version 2>/dev/null | head -1 | cut -d' ' -f2 || tru
 
 echo "Packaging $sdk_dir" >&2
 
+# Swift compiler resources that Xcode keeps in the toolchain rather than the
+# SDK: legacy layout descriptions, back-deployment compatibility libraries and
+# the runtime dylibs. Merged into the SDK's Swift standard library directory
+# so consumers see one Darwin resource directory.
+developer_dir="${DEVELOPER_DIR:-$(xcode-select -p)}"
+toolchain_swift_dir="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$platform"
+staging_dir=""
+if [[ -d "$toolchain_swift_dir" ]]; then
+  staging_dir=$(mktemp -d "${TMPDIR:-/tmp}/sdk-staging.XXXXXX")
+  trap 'rm -rf "$staging_dir"' EXIT
+  # Hardlink the SDK tree; only the merged files take real space.
+  if ! cp -a -l "$sdk_dir" "$staging_dir/$sdk_name" 2>/dev/null; then
+    rm -rf "$staging_dir/$sdk_name"
+    cp -a "$sdk_dir" "$staging_dir/$sdk_name"
+  fi
+  mkdir -p "$staging_dir/$sdk_name/usr/lib/swift"
+  shopt -s nullglob
+  toolchain_swift_files=(
+    "$toolchain_swift_dir"/layouts-*.yaml
+    "$toolchain_swift_dir"/libswiftCompatibility*.a
+    "$toolchain_swift_dir"/*.dylib
+  )
+  shopt -u nullglob
+  echo "Merging ${#toolchain_swift_files[@]} Swift toolchain file(s) from $toolchain_swift_dir" >&2
+  cp -a "${toolchain_swift_files[@]}" "$staging_dir/$sdk_name/usr/lib/swift/"
+  parent_dir="$staging_dir"
+fi
+
 # Deterministic ordering and ownership. Extended attributes (resource forks)
 # are dropped so Linux extraction sees a plain POSIX tree; symlinks inside the
 # SDK are relative and preserved.
