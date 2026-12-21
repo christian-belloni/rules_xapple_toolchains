@@ -58,7 +58,16 @@
  
 --- a/extensions/osx.bzl
 +++ b/extensions/osx.bzl
-@@ -68,7 +68,8 @@
+@@ -4,6 +4,8 @@
+ 
+ # Opinionated list of frameworks for minimal macOS SDK.
+ _DEFAULT_FRAMEWORKS = [
++    # Foundation imports CoreGraphics headers (NSGeometry).
++    "CoreGraphics",
+     "CoreFoundation",
+     "Foundation",
+     "Kernel",
+@@ -68,7 +70,8 @@
      if not sdk_usr_lib.exists:
          fail("Host macOS SDK is missing usr/lib: {}".format(sdk_path))
  
@@ -68,7 +77,7 @@
      rctx.symlink(sdk_path.get_child("System"), "sysroot/System")
      rctx.symlink(sdk_path.get_child("usr"), "sysroot/usr")
      rctx.file("sysroot/BUILD.bazel", rctx.read(rctx.attr._build_file))
-@@ -97,6 +98,74 @@
+@@ -97,6 +100,74 @@
      local = True,
  )
  
@@ -143,7 +152,7 @@
  def _osx_extension_impl(mctx):
      frameworks = []
      libraries = []
-@@ -124,11 +193,10 @@
+@@ -124,11 +195,10 @@
      # Users can extend the sysroot via `osx.frameworks` module extension tag.
  
      includes = [
@@ -157,7 +166,7 @@
      ]
  
      if experimental_include_all_sdk_libs:
-@@ -163,13 +231,13 @@
+@@ -163,13 +233,13 @@
          "usr/share/**",
          "usr/libexec/**",
          # "usr/lib/log/**", # SIGNPOST ??
@@ -173,7 +182,7 @@
          "usr/include/default_pager/**",
          "usr/include/EndpointSecurity/**",
          "usr/include/libexslt/**",
-@@ -229,7 +297,7 @@
+@@ -229,7 +299,7 @@
              includes = includes,
          )
      else:
@@ -182,7 +191,7 @@
          archive_kwargs = {
              "name": "macos_sdk",
              "files": {
-@@ -238,6 +306,7 @@
+@@ -238,6 +308,7 @@
              "sha256": from_archive.sha256,
              "includes": includes,
              "excludes": excludes,
@@ -190,7 +199,7 @@
              "strip_prefix": from_archive.strip_prefix,
              "urls": from_archive.urls,
          }
-@@ -254,6 +323,54 @@
+@@ -254,6 +325,54 @@
                  **archive_kwargs
              )
  
@@ -245,7 +254,7 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -276,12 +393,29 @@
+@@ -276,12 +395,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
@@ -279,7 +288,7 @@
      },
  )
  
-@@ -295,6 +429,7 @@
+@@ -295,6 +431,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,

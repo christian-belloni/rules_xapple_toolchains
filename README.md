@@ -147,6 +147,16 @@ license does not allow redistribution.
 By default hermetic-llvm downloads the macOS SDK from Apple's CDN, so no Mac
 is involved at all unless you want a specific Xcode SDK.
 
+The SDK repository is a filtered sysroot: it contains the headers of the
+frameworks you list (plus `CoreGraphics`, `CoreFoundation`, `Foundation`,
+`Kernel`, `OSLog`, `Security` and `SystemConfiguration` by default). Extend
+it when an import needs more:
+
+```starlark
+osx.frameworks(names = ["AppKit", "Metal", "QuartzCore"])
+```
+
+
 For iOS device builds, package the iPhoneOS SDK the same way and point the
 llvm module at it (the SDK cannot be redistributed):
 
