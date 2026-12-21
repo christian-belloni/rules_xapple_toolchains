@@ -67,8 +67,33 @@ bazel build --config=macos //examples/macos_app:HelloApp
 
 ## The SDK tarball (the only Mac-only step)
 
-`tools/make_macos_sdk_tarball.sh` packages the host Xcode's macOS SDK into a
-deterministic, self-hostable archive and prints the matching
+The SDKs are packaged by the `//tools:package_sdks` executable rule. Besides
+the SDK archive it records the ibtool device canvas table from the host
+Xcode, so storyboard compilation knows the canvas size of each
+`<device id="...">`:
+
+```sh
+# Package both SDKs into dist/ and record dist/ibtool_devices.json.
+bazel run //tools:package_sdks
+
+# Package only the iPhoneOS SDK and refresh the checked-in table.
+bazel run //tools:package_sdks -- \
+  --platform iphoneos \
+  --device-table "$PWD/tools/ibtool_devices.json"
+```
+
+Options: `--platform iphoneos|macosx|all` (default `all`), `--output-dir
+<dir>` (default `dist`), `--device-table <path>` (default
+`<output-dir>/ibtool_devices.json`).
+
+The table is written into each SDK at `usr/share/xapple/ibtool_devices.json`
+and read at runtime by the `@ibtool_device_table` repository, which the Mac
+tools toolchain passes to `xctoolrunner` as `--xapple-device-table`. When no
+SDK is configured, the checked-in `tools/ibtool_devices.json` is used, so
+macOS-only builds work without an SDK archive.
+
+Underneath, `tools/make_macos_sdk_tarball.sh` packages the host Xcode's SDK
+into a deterministic, self-hostable archive and prints the matching
 `osx.from_archive(...)` snippet for hermetic-llvm. The archive contains only
 Apple SDK content: it must be hosted privately, as Apple's license does not
 allow redistribution.
@@ -119,6 +144,8 @@ Patches are applied with `single_version_override` and are listed in
 | `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes plists with `plistlib`, falling back to `plutil` |
 | `rules_apple` | `0004-cpp-link-for-objc-executable.patch` | link through C++ variables; hermetic-llvm has no library expansion for `objc-executable` |
 | `rules_apple` | `0005-bundletool-writable-tree.patch` | reuse a pre-created read-only output tree instead of removing it |
+| `rules_apple` | `0008-llvm-strip.patch` | binary stripping runs the hermetic `llvm-strip` instead of `xcrun strip` |
+| `rules_apple` | `0009-ibtool-device-table.patch` | pass the SDK's ibtool device canvas table to the storyboard compiler |
 | `rules_apple` | `0006-no-sandbox-only-for-signing.patch` | drop `no-sandbox` (only needed for keychain access) |
 | `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
 
@@ -139,8 +166,10 @@ inspect artifacts built through actiond.
 - `xctoolrunner` is provided by the Rust implementation in `//tools` and is
   wired into rules_apple's Mac tools toolchain, where it also acts as the
   `xctoolrunner` dispatcher. It covers image, color and app icon renditions;
-  other Xcode resource tools (`ibtool`, `momc`, `metal`, `coremlc`, App
-  Intents) are not available on Linux yet and fail at execution.
+  `ibtool` covers basic storyboards (views, image views, colors, layout
+  guides, proxies, outlet connections); other Xcode resource tools (`momc`,
+  `metal`, `coremlc`, App Intents) are not available on Linux yet and fail at
+  execution.
 - The `xctoolrunner` Rust binary is built hermetically with rules_rs from
   `tools/Cargo.lock`; plain `cargo` remains the local development loop.
 - The `Info.plist` Xcode/SDK build metadata fields are empty until the SDK
