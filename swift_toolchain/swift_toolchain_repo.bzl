@@ -108,6 +108,17 @@ def _swift_toolchain_repo_impl(rctx):
     )
     rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
 
+    # usr/lib/swift/clang is a directory symlink to usr/lib/clang/<version>,
+    # and globs do not follow directory symlinks: replace it with a real
+    # directory so the clang resource headers (stdarg.h, ...) can be staged.
+    rctx.execute(["bash", "-c", """
+if [ -L usr/lib/swift/clang ]; then
+  cp -RL usr/lib/swift/clang usr/lib/swift/clang.real
+  rm usr/lib/swift/clang
+  mv usr/lib/swift/clang.real usr/lib/swift/clang
+fi
+"""])
+
     # Keep the repository usable for Linux-only builds when no SDK is
     # configured.
     if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos"):

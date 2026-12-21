@@ -26,6 +26,7 @@ filegroup(
             "usr/lib/swift/iphoneos/**",
             "usr/lib/swift/linux/**",
             "usr/lib/swift/macosx/**",
+            "usr/lib/swift/clang/**",
             "usr/lib/swift/shims/**",
             "usr/lib/clang/**/include/**",
         ],
