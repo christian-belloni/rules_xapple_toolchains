@@ -7,6 +7,7 @@ load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 sh_binary(
     name = "sdk_upload",
     srcs = ["sdk_upload.sh"],
+    data = ["@aws//:aws"],
     tags = ["manual"],
 )
 

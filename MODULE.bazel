@@ -13,6 +13,7 @@ bazel_dep(name = "rules_apple", version = "5.5.0")
 bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "llvm", version = "0.8.27")
 bazel_dep(name = "rules_rs", version = "0.2.7")
+bazel_dep(name = "rules_aws", version = "0.11.1")
 
 # Version overrides shared with consumers (see overrides.MODULE.bazel).
 include("//:overrides.MODULE.bazel")
@@ -76,6 +77,11 @@ prebuilt.tool(
     ],
 )
 use_repo(prebuilt, "xapple_tools")
+
+# Hermetic AWS CLI for //tools:sdk_upload.
+aws = use_extension("@rules_aws//aws:extensions.bzl", "aws")
+aws.toolchain(aws_cli_version = "2.39.6")
+use_repo(aws, "aws")
 
 rules_rust = use_extension("@rules_rs//rs:rules_rust.bzl", "rules_rust")
 use_repo(rules_rust, "rules_rust")
