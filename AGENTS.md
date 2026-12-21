@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.22`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.23`.
 
 Known gaps:
 
@@ -263,8 +263,11 @@ Constraints:
   when set, else `minimum_os_version` on the `swift_toolchain` (18.0 iOS,
   14.0 macOS).
 
-## Recent additions (0.0.14 - 0.0.22)
+## Recent additions (0.0.14 - 0.0.23)
 
+- `sdk_upload` supplies a CA bundle to the hermetic AWS CLI
+  (`//tools:ca_bundle`/`AWS_CA_BUNDLE`, derived from the macOS keychain when
+  unset).
 - `osx.frameworks(all = True)` keeps the framework-conditional headers
   (`device/` for IOKit, `libDER` for Security, Tcl/Tk, cups); they were
   dropped even though the frameworks were staged.

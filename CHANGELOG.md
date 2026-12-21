@@ -2,6 +2,13 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.23
+- `sdk_upload` passes a CA bundle to the hermetic AWS CLI: set
+  `//tools:ca_bundle` (or `AWS_CA_BUNDLE`), or on macOS let the script derive
+  one from the keychains. The CLI ships its own CA store and does not read
+  the system trust store, so endpoints trusted by the OS previously failed
+  TLS verification.
+
 ## 0.0.22
 - macOS SDK keeps the framework-conditional header sets (`device/` for
   IOKit, `libDER` for Security, Tcl/Tk, cups) when
