@@ -449,6 +449,26 @@ fn lower_view(
         "imageView" => "UIImageView",
         other => return Err(format!("unsupported view element <{other}>")),
     };
+    // Fail loudly instead of silently dropping storyboard content we do not
+    // encode yet.
+    for child in view.children().filter(|child| child.is_element()) {
+        let name = child.tag_name().name();
+        let key = child.attribute("key");
+        let supported = match name {
+            "rect" => key == Some("frame"),
+            "autoresizingMask" | "subviews" | "viewLayoutGuide" => true,
+            "color" => key == Some("backgroundColor"),
+            "edgeInsets" => key == Some("layoutMargins"),
+            _ => false,
+        };
+        if !supported {
+            return Err(format!(
+                "unsupported element <{name} key={}> in <{}>",
+                key.unwrap_or(""),
+                view.tag_name().name(),
+            ));
+        }
+    }
     let node = builder.node(class);
     let rect = child_named(view, "rect")
         .filter(|rect| rect.attribute("key") == Some("frame"))
@@ -934,5 +954,24 @@ mod tests {
             .expect("view");
         let err = lower_view_nib(&view, &[], "nib").unwrap_err();
         assert!(err.contains("missing"), "{err}");
+    }
+
+    #[test]
+    fn rejects_unsupported_view_content() {
+        let xml = r#"<document initialViewController="vc-1">
+  <scenes><scene><objects>
+    <viewController id="vc-1"><view key="view" id="v-1">
+      <rect key="frame" x="0.0" y="0.0" width="1" height="1"/>
+      <constraints><constraint firstItem="v-1" id="c-1"/></constraints>
+    </view></viewController>
+  </objects></scene></scenes>
+</document>"#;
+        let document = Document::parse(xml).expect("xml");
+        let view = document
+            .descendants()
+            .find(|node| node.has_tag_name("view"))
+            .expect("view");
+        let err = lower_view_nib(&view, &[], "nib").unwrap_err();
+        assert!(err.contains("constraints"), "{err}");
     }
 }
