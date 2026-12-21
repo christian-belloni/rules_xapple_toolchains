@@ -49,6 +49,11 @@ your workspace and include the overrides (or paste the blocks directly):
 include("//:overrides.MODULE.bazel")
 ```
 
+Instead of vendoring `patches/`, you can use the patched module archives that
+each release attaches: copy `overrides-archive.MODULE.bazel` from the release
+assets into your workspace and include it the same way. It contains
+`archive_override` blocks (with integrity) for every patched module.
+
 The toolchains themselves are registered by the module; no
 `register_toolchains` calls are needed.
 

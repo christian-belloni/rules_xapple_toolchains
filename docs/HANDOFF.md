@@ -114,6 +114,9 @@ Release checklist:
 - Tag `v*` triggers `.github/workflows/release.yaml`.
 - `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
   unchanged binaries are reused from the previous release.
+- `ci/patched_modules.py` packages patched copies of the overridden modules
+  from BCR and generates `overrides-archive.MODULE.bazel`; the release
+  workflow attaches both to the release.
 - `MODULE.bazel` references a tools version through
   `prebuilt.tool(name = "xapple_tools", version = ...)`.
 

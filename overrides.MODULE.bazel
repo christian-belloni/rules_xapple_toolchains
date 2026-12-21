@@ -1,5 +1,9 @@
 # Version overrides for consuming rules_xapple_toolchains.
 #
+# Releases also attach `overrides-archive.MODULE.bazel`, the equivalent with
+# `archive_override` blocks pointing at patched module archives (no vendored
+# patches needed).
+#
 # Bazel only honors version overrides from the root module and only applies
 # patches from the main repository, so a consuming workspace has to vendor
 # both this file and the `patches/` directory. Either paste the blocks below
