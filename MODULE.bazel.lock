@@ -280,7 +280,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "efLabmw4JKqJxm/ChrAi/E7EnNyE90+xXceLAlHDI40=",
-        "usagesDigest": "QvEKEbpgn9pEkPLdqvMwHbkDULhLiy3c2f1qHklxEoY=",
+        "usagesDigest": "/fLHJmPLV2fQ2VjPjyPuyhbu6PmQdZazgITbdjFFcpQ=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -288,7 +288,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.0.9",
+              "version": "0.0.10",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
