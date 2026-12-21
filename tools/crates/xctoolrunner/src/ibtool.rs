@@ -608,21 +608,16 @@ fn lower_view(
 }
 
 /// Compiles one storyboard into `<dir>/<name>.storyboardc`.
-fn compile_storyboard(
-    input: &str,
-    compilation_dir: &str,
-    _options: &Options,
-) -> Result<(), String> {
-    let xml = std::fs::read_to_string(input).map_err(|err| format!("{input}: {err}"))?;
-    let storyboard = Storyboard::parse(&xml)?;
-    let base = input
-        .rsplit('/')
-        .next()
-        .unwrap_or(input)
-        .trim_end_matches(".storyboard");
-    let bundle_dir = format!("{compilation_dir}/{base}.storyboardc");
-    std::fs::create_dir_all(&bundle_dir).map_err(|err| format!("{bundle_dir}: {err}"))?;
+/// A compiled storyboard: the nib files and the view controller -> nib name
+/// mapping that goes into `Info.plist`.
+struct CompiledStoryboard {
+    nibs: Vec<(String, NibArchive)>,
+    view_controller_nibs: Vec<(String, String)>,
+    entry_point: String,
+}
 
+fn compile_storyboard_xml(xml: &str) -> Result<CompiledStoryboard, String> {
+    let storyboard = Storyboard::parse(xml)?;
     let image_names: Vec<String> = storyboard
         .root()
         .descendants()
@@ -635,7 +630,8 @@ fn compile_storyboard(
         .filter_map(|node| node.attribute("name").map(str::to_string))
         .collect();
 
-    let mut nib_names = Vec::new();
+    let mut nibs = Vec::new();
+    let mut view_controller_nibs = Vec::new();
     for scene in storyboard.scenes() {
         for view_controller in Storyboard::view_controllers(scene) {
             let vc_id = view_controller
@@ -649,20 +645,47 @@ fn compile_storyboard(
 
             let view_nib_name = format!("{vc_id}-view-{view_id}");
             let view_nib = lower_view_nib(&view, &image_names, &view_nib_name)?;
-            std::fs::write(format!("{bundle_dir}/{view_nib_name}.nib"), view_nib.encode())
-                .map_err(|err| format!("{bundle_dir}/{view_nib_name}.nib: {err}"))?;
+            nibs.push((format!("{view_nib_name}.nib"), view_nib));
 
             let vc_nib_name = format!("UIViewController-{vc_id}");
             let vc_nib = lower_view_controller_nib(&vc_id, &view_nib_name)?;
-            std::fs::write(format!("{bundle_dir}/{vc_nib_name}.nib"), vc_nib.encode())
-                .map_err(|err| format!("{bundle_dir}/{vc_nib_name}.nib: {err}"))?;
-            nib_names.push((vc_id.to_string(), vc_nib_name));
+            nibs.push((format!("{vc_nib_name}.nib"), vc_nib));
+            view_controller_nibs.push((vc_id.to_string(), vc_nib_name));
         }
     }
 
-    let entry = storyboard
+    let entry_point = storyboard
         .initial_view_controller()
-        .ok_or_else(|| format!("{input}: no initialViewController"))?;
+        .ok_or_else(|| "no initialViewController".to_string())?
+        .to_string();
+    Ok(CompiledStoryboard {
+        nibs,
+        view_controller_nibs,
+        entry_point,
+    })
+}
+
+fn compile_storyboard(
+    input: &str,
+    compilation_dir: &str,
+    _options: &Options,
+) -> Result<(), String> {
+    let xml = std::fs::read_to_string(input).map_err(|err| format!("{input}: {err}"))?;
+    let compiled = compile_storyboard_xml(&xml).map_err(|err| format!("{input}: {err}"))?;
+    let base = input
+        .rsplit('/')
+        .next()
+        .unwrap_or(input)
+        .trim_end_matches(".storyboard");
+    let bundle_dir = format!("{compilation_dir}/{base}.storyboardc");
+    std::fs::create_dir_all(&bundle_dir).map_err(|err| format!("{bundle_dir}: {err}"))?;
+
+    for (name, nib) in &compiled.nibs {
+        std::fs::write(format!("{bundle_dir}/{name}"), nib.encode())
+            .map_err(|err| format!("{bundle_dir}/{name}: {err}"))?;
+    }
+    let entry = compiled.entry_point;
+    let nib_names = compiled.view_controller_nibs;
     let mut info = String::new();
     info.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     info.push_str("<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n");
@@ -936,6 +959,54 @@ mod tests {
         assert!(graph.contains("UIResourceName"), "{graph}");
         // The safe-area guide is flattened into the objects array.
         assert!(graph.contains("UILayoutGuideIdentifier"), "{graph}");
+    }
+
+    #[test]
+    fn matches_recorded_ibtool_output_when_present() {
+        let Some(manifest) = std::env::var_os("CARGO_MANIFEST_DIR") else {
+            return;
+        };
+        let fixtures = std::path::Path::new(&manifest).join("../../fixtures/ibtool");
+        let Ok(entries) = std::fs::read_dir(&fixtures) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            let Some(storyboard) = std::fs::read_dir(&dir).ok().and_then(|entries| {
+                entries
+                    .flatten()
+                    .map(|entry| entry.path())
+                    .find(|path| path.extension().is_some_and(|ext| ext == "storyboard"))
+            }) else {
+                continue;
+            };
+            let name = storyboard.file_stem().unwrap().to_string_lossy().into_owned();
+            let expected_dir = dir.join("expected").join(format!("{name}.storyboardc"));
+            let Ok(expected_nibs) = std::fs::read_dir(&expected_dir) else {
+                // The Xcode oracle output is recorded on a Mac and not checked in.
+                continue;
+            };
+            let xml = std::fs::read_to_string(&storyboard).unwrap();
+            let compiled = compile_storyboard_xml(&xml).expect("compile storyboard");
+            for nib in expected_nibs.flatten() {
+                let file_name = nib.file_name().to_string_lossy().into_owned();
+                if !file_name.ends_with(".nib") {
+                    continue;
+                }
+                let expected = NibArchive::parse(&std::fs::read(nib.path()).unwrap())
+                    .expect("parse Xcode nib");
+                let (_, actual) = compiled
+                    .nibs
+                    .iter()
+                    .find(|(n, _)| *n == file_name)
+                    .unwrap_or_else(|| panic!("missing {file_name}"));
+                assert_eq!(
+                    actual.canonical_graph_dump(),
+                    expected.canonical_graph_dump(),
+                    "{file_name}",
+                );
+            }
+        }
     }
 
     #[test]
