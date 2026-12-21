@@ -34,6 +34,8 @@ jobs:
     name: Detect binary changes
     runs-on: ubuntu-latest
     outputs:
+      changed_tools: ${{ steps.detect.outputs.changed_tools }}
+      platforms: ${{ steps.detect.outputs.platforms }}
       previous_tag: ${{ steps.detect.outputs.previous_tag }}
       xctoolrunner: ${{ steps.detect.outputs.xctoolrunner }}
     steps:
@@ -76,6 +78,14 @@ jobs:
           fi
           echo "xctoolrunner=$changed" >> "$GITHUB_OUTPUT"
           echo "xctoolrunner: $changed"
+          if [ "$changed" = "true" ]; then
+            echo "changed_tools=xctoolrunner" >> "$GITHUB_OUTPUT"
+            echo "platforms=$(python3 ci/platforms.py)" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed_tools=" >> "$GITHUB_OUTPUT"
+            # GitHub rejects an empty matrix include.
+            echo 'platforms=[{"skip":true}]' >> "$GITHUB_OUTPUT"
+          fi
 
   tests:
     name: Tests
@@ -173,39 +183,27 @@ jobs:
       - detect_changes
     if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' && !inputs.skip_binaries }}
     continue-on-error: true
+    timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
-        include:
-          - os: macos-latest
-            triple: aarch64-apple-darwin
-          - os: macos-latest
-            platform: --platforms=//platforms:macos_x86_64
-            triple: x86_64-apple-darwin
-          - os: ubuntu-24.04-arm
-            platform: --platforms=@rules_rs//rs/platforms:aarch64-unknown-linux-musl
-            triple: aarch64-unknown-linux-musl
-          - os: ubuntu-latest
-            platform: --platforms=@rules_rs//rs/platforms:x86_64-unknown-linux-musl
-            triple: x86_64-unknown-linux-musl
-          - os: ubuntu-latest
-            platform: >-
-              --platforms=@rules_rs//rs/platforms:x86_64-pc-windows-gnullvm
-              --extra_toolchains=@llvm//toolchain:all
-              --@rules_rust//rust/settings:experimental_use_cc_common_link=True
-            triple: x86_64-pc-windows-gnullvm
+        include: ${{ fromJSON(needs.detect_changes.outputs.platforms) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        if: ${{ !matrix.skip }}
         with:
           ref: ${{ inputs.tag_name || github.ref_name }}
       - uses: bazel-contrib/setup-bazel@0.19.2
+        if: ${{ !matrix.skip }}
         with:
           bazelisk-cache: true
           disk-cache: rules_xapple_toolchains-${{ runner.os }}
           external-cache: true
           repository-cache: true
       - name: Build and package
+        if: ${{ !matrix.skip }}
         run: >-
           python3 ci/build_binaries.py
           --triple "${{ matrix.triple }}"
@@ -213,6 +211,7 @@ jobs:
           --tag "${{ inputs.tag_name || github.ref_name }}"
           --dist dist
       - uses: actions/upload-artifact@v7
+        if: ${{ !matrix.skip }}
         with:
           name: xctoolrunner-${{ matrix.triple }}
           path: dist/*.tar.gz

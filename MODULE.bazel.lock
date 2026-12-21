@@ -310,7 +310,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "efLabmw4JKqJxm/ChrAi/E7EnNyE90+xXceLAlHDI40=",
-        "usagesDigest": "jMDAlYtEfunS3gXceRzkrI+YhpCjFicAPUfnmKFdqrI=",
+        "usagesDigest": "4s8yEu4PneUnJc9w0nB/E1fDQ9GJDfeV61PkZG57mtk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -318,7 +318,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.0.14",
+              "version": "0.0.15",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -328,10 +328,10 @@
               "urls": {},
               "url_template": "",
               "sha256s": {
-                "aarch64-apple-darwin": "1d3a8ce462f939f23447b3959e83956f645c1a3337f705a8d170d4d73e2d1eda",
-                "aarch64-unknown-linux-musl": "dfb8b7b20fb931b06e395b770757c07b30cfa3c5687294bc970743beb68bf89c",
-                "x86_64-apple-darwin": "deeadd740d13e9ab7ff6c01d0dd0857daaab8e6f05c885e964467621df71b0b1",
-                "x86_64-unknown-linux-musl": "764b9092f2dd273f610bfcc2860934554ab14d231b36bccb23b4a0e06c958cac"
+                "aarch64-apple-darwin": "d8ed5518fee76cc3637058a108f5a59f02443d9238e81f86d346c39617e49890",
+                "aarch64-unknown-linux-musl": "31559434e40bcc03aeae851a25a75a5c2733b9a443959cd216ba74f7601a87b8",
+                "x86_64-apple-darwin": "0106cbd8cff7f4d19a7f49887fc3505feadd548e07a5ec1c76b26d9cdee6f7ca",
+                "x86_64-unknown-linux-musl": "2bac628932112d871dcdbab045bdbc7832cfb17a963090f3c1010477e5affe46"
               }
             }
           }
@@ -363,7 +363,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "N5zha/LVuZOJ1R4GN4gWr4ZQoRNDpBwLNoqCNmx5PJY=",
+        "usagesDigest": "lRnst67EkOXWy7aLaIUhlfBXAAiPqT17OmV+GYIw67E=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"

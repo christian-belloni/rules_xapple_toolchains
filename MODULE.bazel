@@ -39,11 +39,11 @@ device_table(
 
 register_toolchains("@llvm_toolchains//:all")
 
-register_toolchains("//toolchains:mac_tools_linux")
-register_toolchains("//toolchains:mac_tools_darwin")
+register_toolchains("//toolchains/mac_tools/linux:all")
+register_toolchains("//toolchains/mac_tools/darwin:all")
 register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//swift_toolchain:macos_swift")
-register_toolchains("//toolchains:linux_test_toolchain")
+register_toolchains("//toolchains/test:all")
 
 # Rust tools in //tools, built hermetically with rules_rs.
 rust_toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
@@ -62,6 +62,13 @@ prebuilt.tool(
     name = "xapple_tools",
     version = "0.0.15",
     tool = "xctoolrunner",
+    # Bump together with the version: the released archives are immutable.
+    sha256s = {
+        "aarch64-apple-darwin": "d8ed5518fee76cc3637058a108f5a59f02443d9238e81f86d346c39617e49890",
+        "aarch64-unknown-linux-musl": "31559434e40bcc03aeae851a25a75a5c2733b9a443959cd216ba74f7601a87b8",
+        "x86_64-apple-darwin": "0106cbd8cff7f4d19a7f49887fc3505feadd548e07a5ec1c76b26d9cdee6f7ca",
+        "x86_64-unknown-linux-musl": "2bac628932112d871dcdbab045bdbc7832cfb17a963090f3c1010477e5affe46",
+    },
     triples = [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",

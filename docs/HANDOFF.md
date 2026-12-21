@@ -39,7 +39,7 @@ iOS mobile apps, Swift) on a Linux executor.
 - `patches/rules_apple/0007-remote-unsigned-bundling.patch`
 - `toolchains/mac_tools.bzl` - Mac tools toolchain; `xctoolrunner` dispatches
   actool and ibtool. It is registered for both Linux executors
-  (`//toolchains:mac_tools_linux`) and Mac hosts (`mac_tools_darwin`) so
+  (`//toolchains/mac_tools/linux`) and Mac hosts (`//toolchains/mac_tools/darwin`) so
   Xcode's tools are never used as a fallback: the ibtool actions fail loudly
   if the toolchain does not provide the device table.
 - `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
@@ -116,14 +116,15 @@ Release checklist:
 5. Bump `module(version=...)`, the prebuilt version and its `sha256s`
    entries (from the release assets) together; a stale hash fails the
    download.
-6. Tag `v<version>` and push the tag.
+6. Update `CHANGELOG.md`, tag `v<version>` and push the tag.
 7. Seed the prebuilt archives for a new version before any build at it can
    work: cancel the tag-triggered run, dispatch the release with
    `skip_tests` + `skip_binaries` (creates the release and source archive),
    then copy the previous release's `xctoolrunner-*` assets with the version
    renamed (or attach locally built ones), and only then let binaries run.
    `force_binaries` rebuilds even when the change detection says nothing
-   changed.
+   changed. Once the assets exist, re-pin `sha256s` in MODULE.bazel.
+8. Verify the published notes: `bazel run //ci:verify_release -- v<version>`.
 
 - Tag `v*` triggers `.github/workflows/release.yaml`.
 - `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
