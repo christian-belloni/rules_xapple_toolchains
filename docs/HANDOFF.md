@@ -25,7 +25,7 @@ iOS mobile apps, Swift) on a Linux executor.
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.11`.
+  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.12`.
 
 ## Key files
 
