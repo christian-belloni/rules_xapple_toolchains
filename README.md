@@ -113,6 +113,20 @@ Options: `--platform iphoneos|macosx|all` (default `all`), `--output-dir
 <dir>` (default `dist`), `--device-table <path>` (default
 `<output-dir>/ibtool_devices.json`).
 
+The packaged archive can also be referenced without environment variables,
+either by URL or directly as a file in your workspace:
+
+```starlark
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.ios_from_archive(
+    archive = "//third_party:iPhoneOS.sdk.tar.gz",
+    # sha256 = "...",  # optional
+)
+use_repo(osx, "ios_sdk")
+```
+
+`osx.from_archive(...)` takes the same `archive` attribute for the macOS SDK.
+
 The table is written into each SDK at `usr/share/xapple/ibtool_devices.json`
 and read at runtime by the `@ibtool_device_table` repository, which the Mac
 tools toolchain passes to `xctoolrunner` as `--xapple-device-table`. When no
