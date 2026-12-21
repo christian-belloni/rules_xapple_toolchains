@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.0.20",
+    version = "0.0.21",
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -60,7 +60,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.0.20",
+    version = "0.0.21",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {
