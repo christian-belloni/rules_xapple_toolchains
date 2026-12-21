@@ -109,9 +109,12 @@ swift_toolchain_repo(
     sha256 = "307772afcc0b9501faa4797eb4197076facf5768593a0d8d2b83615c95b0040e",
     strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04-aarch64",
     urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404-aarch64/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04-aarch64.tar.gz"],
+    # The macOS SDK hermetic-llvm already materializes: staged once, read by
+    # both the toolchain and the Swift standard library.
+    macos_sdk = "@macos_sdk//sysroot",
 )
 
 # The iPhoneOS SDK repository is produced by the llvm osx extension (from
 # XAPPLE_IPHONEOS_SDK_URL/SHA256 or an osx.ios_from_archive tag).
 osx = use_extension("@llvm//extensions:osx.bzl", "osx")
-use_repo(osx, "ios_sdk")
+use_repo(osx, "ios_sdk", "macos_sdk")

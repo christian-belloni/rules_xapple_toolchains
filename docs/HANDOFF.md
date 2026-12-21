@@ -65,8 +65,11 @@ iOS mobile apps, Swift) on a Linux executor.
   The script also merges the matching Xcode toolchain Swift resources
   (`layouts-*.yaml`, `libswiftCompatibility*.a`, dylibs) into the SDK's
   `usr/lib/swift`, because Swift needs them but they are not part of the SDK.
-  The macOS Swift stdlib comes from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the
-  host Xcode when running on macOS.
+  The macOS Swift stdlib is read from `@macos_sdk`, the SDK repository
+  hermetic-llvm already materializes (host Xcode with
+  `BAZEL_MACOS_USE_HOST_SDK=1`, an `osx.from_archive` tag, or Apple's CDN),
+  so the SDK is configured and extracted once. Without it, the
+  `XAPPLE_MACOS_SDK_URL`/`_SHA256` archive or the host Xcode is used.
 - `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
   `--config=ios` (target platforms). `bazelrc.fragment` is the copy-paste
   version for consumers, `overrides.MODULE.bazel` the root-module overrides

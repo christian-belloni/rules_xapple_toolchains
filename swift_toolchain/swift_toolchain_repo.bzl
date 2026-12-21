@@ -8,8 +8,10 @@ to it under Swift's platform directory names:
 
 - `iphoneos` from the iPhoneOS SDK archive (`XAPPLE_IPHONEOS_SDK_URL` /
   `XAPPLE_IPHONEOS_SDK_SHA256`).
-- `macosx` from the MacOSX SDK archive (`XAPPLE_MACOS_SDK_URL` /
-  `XAPPLE_MACOS_SDK_SHA256`), or from the host Xcode when running on macOS.
+- `macosx` from the macOS SDK repository hermetic-llvm already materializes
+  (`macos_sdk`, e.g. `@macos_sdk//sysroot`), so the SDK is configured and
+  extracted once. Without it, the archive (`XAPPLE_MACOS_SDK_URL` /
+  `XAPPLE_MACOS_SDK_SHA256`) or the host Xcode is used.
 """
 
 def _stage_sdk_from_archive(rctx, env_prefix, platform_dir):
@@ -36,6 +38,19 @@ def _stage_sdk_from_archive(rctx, env_prefix, platform_dir):
     rctx.execute(["rm", "-f", archive])
     return True
 
+def _stage_from_sdk(rctx, sdk, platform_dir):
+    """Links the Swift standard library of an SDK repository into place."""
+    if sdk == None:
+        return False
+    sdk_swift = rctx.path(sdk).get_child("usr").get_child("lib").get_child("swift")
+    if not sdk_swift.exists:
+        return False
+    rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
+    for entry in sdk_swift.readdir():
+        name = entry if type(entry) == "string" else entry.basename
+        rctx.symlink(sdk_swift.get_child(name), "usr/lib/swift/" + platform_dir + "/" + name)
+    return True
+
 def _stage_host_macos_stdlib(rctx):
     if not rctx.os.name.startswith("mac os"):
         return False
@@ -60,6 +75,13 @@ def _stage_host_macos_stdlib(rctx):
         name = entry if type(entry) == "string" else entry.basename
         rctx.symlink(sdk_swift.get_child(name), "usr/lib/swift/macosx/" + name)
 
+    _stage_host_macos_toolchain_extras(rctx)
+    return True
+
+def _stage_host_macos_toolchain_extras(rctx):
+    """Merges the Swift resources Xcode keeps in the toolchain, if hosted."""
+    if not rctx.os.name.startswith("mac os"):
+        return
     # Swift expects its legacy layouts, compatibility libraries and runtime
     # dylibs next to the standard library, but Xcode keeps them in the
     # toolchain rather than the SDK.
@@ -77,7 +99,6 @@ def _stage_host_macos_stdlib(rctx):
                 if name.startswith("layouts-") or name.endswith(".dylib") or name.startswith("libswiftCompatibility"):
                     if not rctx.path("usr/lib/swift/macosx/" + name).exists:
                         rctx.symlink(toolchain_swift.get_child(name), "usr/lib/swift/macosx/" + name)
-    return True
 
 def _swift_toolchain_repo_impl(rctx):
     rctx.download_and_extract(
@@ -94,13 +115,21 @@ def _swift_toolchain_repo_impl(rctx):
         # "iphoneos". Expose both names.
         rctx.symlink("iphoneos", "usr/lib/swift/ios")
 
-    if not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
+    if _stage_from_sdk(rctx, rctx.attr.macos_sdk, "macosx"):
+        # The SDK does not ship the toolchain-only resources (legacy layouts,
+        # back-deployment libraries); merge them from the host when there is
+        # one.
+        _stage_host_macos_toolchain_extras(rctx)
+    elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
         _stage_host_macos_stdlib(rctx)
 
 swift_toolchain_repo = repository_rule(
     implementation = _swift_toolchain_repo_impl,
     attrs = {
         "build_file": attr.label(allow_single_file = True, mandatory = True),
+        "macos_sdk": attr.label(
+            doc = "The macOS SDK repository to stage the Swift stdlib from.",
+        ),
         "sha256": attr.string(mandatory = True),
         "strip_prefix": attr.string(mandatory = True),
         "urls": attr.string_list(mandatory = True),
