@@ -91,6 +91,10 @@ prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
     version = "0.0.5",
+    # The v0.0.5 release was published as `actool-*`; the tool is now called
+    # xctoolrunner. Drop `artifact` once a release with the new name exists.
+    artifact = "actool",
+    tool = "xctoolrunner",
     triples = [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",

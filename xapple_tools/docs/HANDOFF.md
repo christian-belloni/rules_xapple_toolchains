@@ -45,7 +45,7 @@ Working tree (not committed yet):
   `AppIcon76x76@2x~ipad.png`) with the `CFBundleIconFiles` partial plist.
 - Bazel: `xapple_tools` is now also built by rules_rs (`rules_rs 0.2.7`,
   stable toolchain, edition 2024) with `rust_binary`/`rust_test` targets, and
-  actool is wired into rules_apple's Mac tools toolchain as the
+  xctoolrunner is wired into rules_apple's Mac tools toolchain as the
   `xctoolrunner` dispatcher (`//toolchains:mac_tools_linux`). A macOS-exec
   `HelloImageset` bundle builds through it; the actiond cold-cache build is
   currently blocked by a hermetic-llvm exec-toolchain issue. Loose `AppIcon*.png` files are still missing.
@@ -92,16 +92,16 @@ xapple_tools/tools/record_expected.sh
 cargo test --manifest-path xapple_tools/Cargo.toml
 
 # Dump a recorded archive:
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
+cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
     --xapple-dump-car xapple_tools/fixtures/actool/images/expected/Assets.car
 
 # Rewrite an archive through our writer (optionally with a minimal header):
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
+cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
     --xapple-rewrite-car in.car out.car --xapple-minimal-header
 assetutil --info out.car
 
 # Build a minimal archive from one PNG and validate it with Apple's tools:
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-actool -- \
+cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
     --xapple-pack-image Image.png Image out.car
 assetutil --info out.car
 assetutil --validate-file out.car

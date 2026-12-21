@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints whether actool's prebuilt binary must be rebuilt between revisions.
+"""Prints whether xctoolrunner's prebuilt binary must be rebuilt between revisions.
 
 The release workflow uses this to reuse the previous release's binaries when
 nothing that affects the compiled tool changed.
@@ -12,7 +12,7 @@ import sys
 # the binary, and the files that only wire it into a toolchain (compared
 # without load statements).
 BINARIES = {
-    "actool": {
+    "xctoolrunner": {
         "crate_hub": "xapple_crates",
         "paths": [
             "xapple_tools/Cargo.lock",

@@ -18,13 +18,13 @@ iOS mobile apps, Swift) on a Linux executor.
   and macOS arm64 with the Linux Swift compiler, and
   `//swift_toolchain:HelloSwiftIOS` links a full `.app` (see the spike
   section below).
-- `actool` is a full Rust implementation in `xapple_tools` and is wired into
+- `xctoolrunner` is a full Rust implementation in `xapple_tools` and is wired into
   rules_apple's Mac tools toolchain as the `xctoolrunner` dispatcher.
   It compiles image sets, color sets, appearances, macOS/iOS app icons,
   packed atlases (`KLNI`), `SISM`, `BITMAPKEYS`, `.icns`, loose iOS icon
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
-- Prebuilt `actool` releases are consumed through
+- Prebuilt `xctoolrunner` releases are consumed through
   `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.5`.
 
 ## Key files
@@ -37,9 +37,11 @@ iOS mobile apps, Swift) on a Linux executor.
   iPhoneOS SDK repo, toolchain args, compiler-rt fixes.
 - `patches/apple_support/0001-drop-requires-darwin.patch`
 - `patches/rules_apple/0007-remote-unsigned-bundling.patch`
-- `toolchains/mac_tools.bzl` - Mac tools toolchain; `xctoolrunner` is actool.
-- `tools/prebuilt_tools.bzl` - downloads `actool-<version>-<triple>.tar.gz`.
-- `xapple_tools/` - the Rust `actool` workspace (Cargo + rules_rs targets).
+- `toolchains/mac_tools.bzl` - Mac tools toolchain; `xctoolrunner` dispatches
+  actool and ibtool.
+- `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
+  (published as `actool-<version>-<triple>.tar.gz` until the next release).
+- `xapple_tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs targets).
 - `swift_toolchain/` - Swift cross-compilation toolchains (iOS + macOS).
 
 ## Environment

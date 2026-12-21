@@ -13,7 +13,7 @@ filegroup(name = "images_scales", srcs = glob(["ImagesScales.xcassets/**"]))
 filegroup(name = "colors", srcs = glob(["Colors.xcassets/**"]))
 filegroup(name = "appearances", srcs = glob(["Appearances.xcassets/**"]))
 
-# A ladder of targets that make actool do increasingly more work.
+# A ladder of targets that make xctoolrunner's actool do increasingly more work.
 
 macos_application(
     name = "HelloImageset",

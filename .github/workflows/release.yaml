@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       previous_tag: ${{ steps.detect.outputs.previous_tag }}
-      actool: ${{ steps.detect.outputs.actool }}
+      xctoolrunner: ${{ steps.detect.outputs.xctoolrunner }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,16 +39,16 @@ jobs:
           if [ -z "$previous" ]; then
             changed=true
           else
-            changed=$(python3 ci/binaries_changed.py actool "$previous" "$tag")
+            changed=$(python3 ci/binaries_changed.py xctoolrunner "$previous" "$tag")
             # A binary that was never published cannot be reused.
             assets=$(gh release view "$previous" --json assets --jq '.assets[].name' 2>/dev/null || true)
-            if [ "$changed" = "false" ] && ! grep -q '^actool-' <<< "$assets"; then
-              echo "actool has no binaries in $previous; rebuilding"
+            if [ "$changed" = "false" ] && ! grep -q '^xctoolrunner-' <<< "$assets"; then
+              echo "xctoolrunner has no binaries in $previous; rebuilding"
               changed=true
             fi
           fi
-          echo "actool=$changed" >> "$GITHUB_OUTPUT"
-          echo "actool: $changed"
+          echo "xctoolrunner=$changed" >> "$GITHUB_OUTPUT"
+          echo "xctoolrunner: $changed"
 
   release:
     name: Publish source archive
@@ -94,7 +94,7 @@ jobs:
             echo ")"
             echo '```'
             echo
-            echo "Prebuilt \`actool\` binaries for every supported platform are attached below."
+            echo "Prebuilt \`xctoolrunner\` binaries for every supported platform are attached below."
           } > notes.md
 
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -108,11 +108,11 @@ jobs:
           fi
 
   binaries:
-    name: Binary actool (${{ matrix.triple }})
+    name: Binary xctoolrunner (${{ matrix.triple }})
     needs:
       - release
       - detect_changes
-    if: ${{ needs.detect_changes.outputs.actool == 'true' }}
+    if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -147,27 +147,27 @@ jobs:
           external-cache: true
           repository-cache: true
       - name: Build
-        run: bazel build -c opt //xapple_tools/crates/actool:actool ${{ matrix.platform }}
+        run: bazel build -c opt //xapple_tools/crates/xctoolrunner:xctoolrunner ${{ matrix.platform }}
       - name: Package
         shell: bash
         run: |
           tag="${{ inputs.tag_name || github.ref_name }}"
           version="${tag#v}"
           mkdir -p dist
-          cp bazel-bin/xapple_tools/crates/actool/actool dist/actool
-          files=(actool)
+          cp bazel-bin/xapple_tools/crates/xctoolrunner/xctoolrunner dist/xctoolrunner
+          files=(xctoolrunner)
           if [ -f LICENSE ]; then
             cp LICENSE dist/
             files+=(LICENSE)
           fi
-          tar -C dist -czf "dist/actool-${version}-${{ matrix.triple }}.tar.gz" "${files[@]}"
+          tar -C dist -czf "dist/xctoolrunner-${version}-${{ matrix.triple }}.tar.gz" "${files[@]}"
       - uses: actions/upload-artifact@v7
         with:
-          name: actool-${{ matrix.triple }}
+          name: xctoolrunner-${{ matrix.triple }}
           path: dist/*.tar.gz
 
   attach:
-    name: Attach actool binaries
+    name: Attach xctoolrunner binaries
     needs:
       - binaries
       - detect_changes
@@ -175,12 +175,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
-        if: ${{ needs.detect_changes.outputs.actool == 'true' }}
+        if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' }}
         with:
           merge-multiple: true
           path: dist
       - name: Reuse the previous release's binaries
-        if: ${{ needs.detect_changes.outputs.actool != 'true' }}
+        if: ${{ needs.detect_changes.outputs.xctoolrunner != 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -194,7 +194,7 @@ jobs:
           previous_version="${previous#v}"
           mkdir -p dist previous
           gh release download "$previous" -R "$GITHUB_REPOSITORY" \
-            --pattern 'actool-*.tar.gz' --dir previous || true
+            --pattern 'xctoolrunner-*.tar.gz' --dir previous || true
           for file in previous/*.tar.gz; do
             [ -e "$file" ] || continue
             name=$(basename "$file")

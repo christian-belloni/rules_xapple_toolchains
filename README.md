@@ -136,7 +136,7 @@ inspect artifacts built through actiond.
 ## Known limitations
 
 - Code signing is not implemented; the bundle is unsigned.
-- `actool` is provided by the Rust implementation in `xapple_tools` and is
+- `xctoolrunner` is provided by the Rust implementation in `xapple_tools` and is
   wired into rules_apple's Mac tools toolchain, where it also acts as the
   `xctoolrunner` dispatcher. It covers image, color and app icon renditions;
   other Xcode resource tools (`ibtool`, `momc`, `metal`, `coremlc`, App

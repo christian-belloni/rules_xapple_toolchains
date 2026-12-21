@@ -69,6 +69,9 @@ config_setting(
 
 def _prebuilt_tool_repository_impl(rctx):
     tool = rctx.attr.tool
+    # Name of the published archive and of the binary inside it. Defaults to
+    # the tool name; overridden while a rename is rolling out across releases.
+    artifact = rctx.attr.artifact or tool
     version = rctx.attr.version
     triples = rctx.attr.triples
     url_template = rctx.attr.url_template or _DEFAULT_URL_TEMPLATE
@@ -79,13 +82,13 @@ def _prebuilt_tool_repository_impl(rctx):
         if not url:
             if not version:
                 fail("Either `urls` or `version` must be set for prebuilt_tools.tool()")
-            url = url_template.format(version = version, triple = triple, tool = tool)
+            url = url_template.format(version = version, triple = triple, tool = artifact)
         sha256 = rctx.attr.sha256s.get(triple, "")
         destination = "bin/" + triple
         rctx.download_and_extract(url = url, sha256 = sha256, output = destination)
-        binary = destination + "/" + tool
+        binary = destination + "/" + artifact
         if not rctx.path(binary).exists:
-            fail("No %s found in the archive for %s" % (tool, triple))
+            fail("No %s found in the archive for %s" % (artifact, triple))
         rctx.execute(["chmod", "+x", binary])
         filegroups.append(
             """
@@ -116,6 +119,9 @@ alias(
 prebuilt_tool_repository = repository_rule(
     implementation = _prebuilt_tool_repository_impl,
     attrs = {
+        "artifact": attr.string(
+            doc = "Name of the archive and binary as published; defaults to `tool`. Used while a tool rename rolls out across releases.",
+        ),
         "sha256s": attr.string_dict(
             doc = "Optional SHA-256 of the archive, keyed by triple.",
         ),
@@ -142,6 +148,9 @@ prebuilt_tool_repository = repository_rule(
 
 _tool_tag = tag_class(
     attrs = {
+        "artifact": attr.string(
+            doc = "Name of the archive and binary as published; defaults to `tool`.",
+        ),
         "name": attr.string(
             doc = "Repository name to generate.",
             default = "xapple_tools",
@@ -180,6 +189,7 @@ def _prebuilt_tools_extension_impl(mctx):
     for name, tag in selected.items():
         prebuilt_tool_repository(
             name = name,
+            artifact = tag.artifact,
             tool = tag.tool,
             version = tag.version,
             triples = tag.triples,

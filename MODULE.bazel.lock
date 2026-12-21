@@ -279,14 +279,15 @@
   "moduleExtensions": {
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
-        "bzlTransitiveDigest": "FZEjMtf2QzpLsUoO55BJLIRD9+Rq0XtLVgJIMMmBe3Y=",
-        "usagesDigest": "epYrEwtAsZKMJdioy8oIMdTt3T2AiNa+Oh9B+WFFARs=",
+        "bzlTransitiveDigest": "lec6iOf9y4oix7nFvDkHuG9VU2k8E7Ai53A1432bBAw=",
+        "usagesDigest": "FyAisu0/o5rbMVZCwds4AYcRmQE1khFfpgjcxkBEH9A=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
             "repoRuleId": "@@//tools:prebuilt_tools.bzl%prebuilt_tool_repository",
             "attributes": {
-              "tool": "actool",
+              "artifact": "actool",
+              "tool": "xctoolrunner",
               "version": "0.0.5",
               "triples": [
                 "aarch64-apple-darwin",

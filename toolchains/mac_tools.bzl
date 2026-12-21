@@ -35,10 +35,10 @@ def _xapple_mac_tools_toolchain_impl(ctx):
     overrides = {
         "codesigningtool": ctx.attr.codesigningtool.files_to_run,
         "environment_plist_tool": ctx.attr.environment_plist_tool.files_to_run,
-        # actool doubles as the xctoolrunner dispatcher: it accepts the
-        # "actool" subcommand and [ABSOLUTE] path prefixes, and reports other
-        # Xcode tools as unavailable until they are implemented.
-        "xctoolrunner": ctx.attr.actool.files_to_run,
+        # xctoolrunner dispatches the Xcode tools: it accepts the "actool"
+        # and "ibtool" subcommands and [ABSOLUTE] path prefixes, and reports
+        # other Xcode tools as unavailable until they are implemented.
+        "xctoolrunner": ctx.attr.xctoolrunner.files_to_run,
     }
     fields = {
         field: overrides.get(field, getattr(upstream, field))
@@ -54,10 +54,10 @@ xapple_mac_tools_toolchain = rule(
             default = Label("@rules_apple//apple/internal:mac_tools_toolchain"),
             cfg = "exec",
         ),
-        "actool": attr.label(
+        "xctoolrunner": attr.label(
             cfg = "exec",
             executable = True,
-            default = Label("@xapple_tools//:actool"),
+            default = Label("@xapple_tools//:xctoolrunner"),
         ),
         "codesigningtool": attr.label(
             cfg = "exec",

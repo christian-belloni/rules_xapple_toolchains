@@ -1,4 +1,4 @@
-//! `actool`: compiles asset catalogs into `Assets.car`.
+//! `xctoolrunner`: dispatches the Xcode resource tools (actool, ibtool).
 //!
 //! This crate is being built up phase by phase. Inspection, archive
 //! rewriting, catalog parsing and packing of image/color renditions are
@@ -218,7 +218,7 @@ fn compile_catalogs(args: &CompileArgs) -> Result<(), String> {
         .map_err(|err| format!("{path}: {err}"))?;
     }
     for warning in &packed.warnings {
-        eprintln!("actool: warning: {warning}");
+        eprintln!("xctoolrunner: warning: {warning}");
     }
     Ok(())
 }
@@ -316,7 +316,7 @@ fn main() -> ExitCode {
     let (tool, args) = match normalize_tool_args(std::env::args().skip(1).collect()) {
         Ok(normalized) => normalized,
         Err(err) => {
-            eprintln!("actool: {err}");
+            eprintln!("xctoolrunner: {err}");
             return ExitCode::FAILURE;
         }
     };
@@ -333,13 +333,13 @@ fn main() -> ExitCode {
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-car") {
         let Some(path) = args.get(position + 1) else {
-            eprintln!("actool: --xapple-dump-car requires a path");
+            eprintln!("xctoolrunner: --xapple-dump-car requires a path");
             return ExitCode::FAILURE;
         };
         return match dump_car(path) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -347,14 +347,14 @@ fn main() -> ExitCode {
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-rewrite-car") {
         let (Some(input), Some(output)) = (args.get(position + 1), args.get(position + 2)) else {
-            eprintln!("actool: --xapple-rewrite-car requires an input and an output path");
+            eprintln!("xctoolrunner: --xapple-rewrite-car requires an input and an output path");
             return ExitCode::FAILURE;
         };
         let minimal_header = args.iter().any(|arg| arg == "--xapple-minimal-header");
         return match rewrite_car(input, output, minimal_header) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -362,13 +362,13 @@ fn main() -> ExitCode {
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-nib-graph") {
         let Some(path) = args.get(position + 1) else {
-            eprintln!("actool: --xapple-dump-nib-graph requires a path");
+            eprintln!("xctoolrunner: --xapple-dump-nib-graph requires a path");
             return ExitCode::FAILURE;
         };
         return match dump_nib_graph(path) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -376,13 +376,13 @@ fn main() -> ExitCode {
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-nib") {
         let Some(path) = args.get(position + 1) else {
-            eprintln!("actool: --xapple-dump-nib requires a path");
+            eprintln!("xctoolrunner: --xapple-dump-nib requires a path");
             return ExitCode::FAILURE;
         };
         return match dump_nib(path) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -390,13 +390,13 @@ fn main() -> ExitCode {
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-rewrite-nib") {
         let (Some(input), Some(output)) = (args.get(position + 1), args.get(position + 2)) else {
-            eprintln!("actool: --xapple-rewrite-nib requires an input and an output path");
+            eprintln!("xctoolrunner: --xapple-rewrite-nib requires an input and an output path");
             return ExitCode::FAILURE;
         };
         return match rewrite_nib(input, output) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -422,14 +422,14 @@ fn main() -> ExitCode {
         let scale = match scale {
             Ok(scale) => scale.unwrap_or(1),
             Err(err) => {
-                eprintln!("actool: invalid --xapple-scale value: {err}");
+                eprintln!("xctoolrunner: invalid --xapple-scale value: {err}");
                 return ExitCode::FAILURE;
             }
         };
         return match pack_image(png, name, output, scale) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
@@ -439,20 +439,20 @@ fn main() -> ExitCode {
         let compile = match parse_compile_args(&args) {
             Ok(parsed) => parsed,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 return ExitCode::FAILURE;
             }
         };
         return match compile_catalogs(&compile) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
-                eprintln!("actool: {err}");
+                eprintln!("xctoolrunner: {err}");
                 ExitCode::FAILURE
             }
         };
     }
 
-    eprintln!("actool: nothing to do (expected --compile or an --xapple-* inspection flag)");
+    eprintln!("xctoolrunner: nothing to do (expected --compile or an --xapple-* inspection flag)");
     ExitCode::FAILURE
 }
 
