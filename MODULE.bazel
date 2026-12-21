@@ -40,6 +40,7 @@ single_version_override(
         "//patches/rules_apple:0005-bundletool-writable-tree.patch",
         "//patches/rules_apple:0007-remote-unsigned-bundling.patch",
         "//patches/rules_apple:0008-llvm-strip.patch",
+        "//patches/rules_apple:0009-ibtool-device-table.patch",
     ],
 )
 
@@ -68,6 +69,14 @@ toolchain.target(arch = "aarch64", os = "macos")
 toolchain.target(arch = "x86_64", os = "macos")
 toolchain.target(arch = "x86_64", os = "windows")
 use_repo(toolchain, "llvm_toolchains")
+
+# The ibtool canvas table comes from the packaged iPhoneOS SDK when it is
+# configured, with a checked-in fallback for SDK-less (macOS-only) builds.
+device_table = use_repo_rule("//tools:device_table.bzl", "device_table_repo")
+device_table(
+    name = "ibtool_device_table",
+    default_table = "//tools:ibtool_devices.json",
+)
 
 register_toolchains("@llvm_toolchains//:all")
 

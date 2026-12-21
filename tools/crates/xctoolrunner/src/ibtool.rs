@@ -118,12 +118,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
             if inputs.is_empty() {
                 return Err("--compilation-directory requires an input storyboard".to_string());
             }
-            let devices = match &options.device_table {
-                Some(path) => DeviceTable::from_json(
-                    &std::fs::read(path).map_err(|err| format!("{path}: {err}"))?,
-                )?,
-                None => DeviceTable::default(),
+            let Some(table_path) = &options.device_table else {
+                return Err(
+                    "--xapple-device-table is required to compile storyboards".to_string()
+                );
             };
+            let devices = DeviceTable::from_json(
+                &std::fs::read(table_path).map_err(|err| format!("{table_path}: {err}"))?,
+            )?;
             for input in &inputs {
                 compile_storyboard(input, &dir, &options, &devices)?;
             }
@@ -450,25 +452,14 @@ struct LoweredView {
 
 /// Canvas sizes (in points, portrait) for storyboard `<device>` ids.
 ///
-/// The values are what Xcode's ibtool lays a storyboard out on; the default
-/// table below is a snapshot. `//tools:package_sdks` regenerates the table from
-/// the host Xcode and writes it next to the packaged SDKs, and
-/// `--xapple-device-table` loads it.
+/// The values are what Xcode's ibtool lays a storyboard out on.
+/// `//tools:package_sdks` regenerates the table from the host Xcode and writes
+/// it next to the packaged SDKs; the toolchain passes it with
+/// `--xapple-device-table`.
 #[derive(Clone, Debug)]
 pub struct DeviceTable {
     devices: BTreeMap<String, (f64, f64)>,
     default: (f64, f64),
-}
-
-/// The canvas table generated from the host Xcode by
-/// `//tools:package_sdks` and committed as `tools/ibtool_devices.json`.
-const EMBEDDED_DEVICE_TABLE: &[u8] = include_bytes!("../../../ibtool_devices.json");
-
-impl Default for DeviceTable {
-    fn default() -> Self {
-        Self::from_json(EMBEDDED_DEVICE_TABLE)
-            .expect("tools/ibtool_devices.json is not a valid device table")
-    }
 }
 
 impl DeviceTable {
@@ -1092,7 +1083,7 @@ mod tests {
                 continue;
             };
             let xml = std::fs::read_to_string(&storyboard).unwrap();
-            let compiled = compile_storyboard_xml(&xml, &DeviceTable::default()).expect("compile storyboard");
+            let compiled = compile_storyboard_xml(&xml, &recorded_device_table()).expect("compile storyboard");
             for nib in expected_nibs.flatten() {
                 let file_name = nib.file_name().to_string_lossy().into_owned();
                 if !file_name.ends_with(".nib") {
@@ -1114,10 +1105,9 @@ mod tests {
         }
     }
 
-    #[test]
-    fn embedded_device_table_is_usable() {
-        let table = DeviceTable::default();
-        assert!(table.devices.contains_key("retina6_12"), "{:?}", table.devices);
+    fn recorded_device_table() -> DeviceTable {
+        DeviceTable::from_json(include_bytes!("../../../ibtool_devices.json"))
+            .expect("tools/ibtool_devices.json is not a valid device table")
     }
 
     #[test]

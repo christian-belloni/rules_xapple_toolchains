@@ -167,9 +167,11 @@ Next steps:
   `UIBounds`/`UICenter` follow ibtool: the root view is encoded at the
   `<device>` screen size (orientation-aware), other views at their rect.
   The device canvas table is generated from the host Xcode by
-  `bazel run //tools:package_sdks` (written to `tools/ibtool_devices.json`
-  and embedded in the packaged SDKs); the tool reads it through
-  `--xapple-device-table`.
+  `bazel run //tools:package_sdks` and written into the packaged SDKs at
+  `usr/share/xapple/ibtool_devices.json`. The `@ibtool_device_table` repo
+  (tools/device_table.bzl) reads it from the configured SDK archive - with a
+  checked-in fallback for macOS-only builds - and the mac tools toolchain
+  passes it to the tool as `--xapple-device-table`.
 - No `momc`/`metal`/`coremlc`, no `xcstringstool`.
 - Xcode-only tools are still dispatched through `xctoolrunner`: `momc`/`mapc`,
   `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,

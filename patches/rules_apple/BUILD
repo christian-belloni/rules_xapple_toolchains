@@ -6,4 +6,5 @@ exports_files([
     "0005-bundletool-writable-tree.patch",
     "0007-remote-unsigned-bundling.patch",
     "0008-llvm-strip.patch",
+    "0009-ibtool-device-table.patch",
 ])
