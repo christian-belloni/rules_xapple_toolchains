@@ -240,6 +240,9 @@ jobs:
     needs:
       - release
       - patched_modules
+    # An explicit condition: GitHub skips jobs that transitively need a
+    # skipped job (e.g. tests on a dispatch with skip_tests).
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.patched_modules.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
