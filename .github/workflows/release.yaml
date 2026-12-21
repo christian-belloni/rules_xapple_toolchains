@@ -40,11 +40,22 @@ jobs:
             changed=true
           else
             changed=$(python3 ci/binaries_changed.py xctoolrunner "$previous" "$tag")
-            # A binary that was never published cannot be reused.
+            # A binary that was never published cannot be reused. Require every
+            # triple the prebuilt tool consumes (see SUPPORTED_TRIPLES in
+            # tools/prebuilt_tools.bzl): a cancelled or partial release may have
+            # only some of them.
             assets=$(gh release view "$previous" --json assets --jq '.assets[].name' 2>/dev/null || true)
-            if [ "$changed" = "false" ] && ! grep -q '^xctoolrunner-' <<< "$assets"; then
-              echo "xctoolrunner has no binaries in $previous; rebuilding"
-              changed=true
+            if [ "$changed" = "false" ]; then
+              for triple in \
+                aarch64-apple-darwin \
+                x86_64-apple-darwin \
+                aarch64-unknown-linux-musl \
+                x86_64-unknown-linux-musl; do
+                if ! grep -q "^xctoolrunner-.*-${triple}\.tar\.gz$" <<< "$assets"; then
+                  echo "xctoolrunner-${triple} is missing in $previous; rebuilding"
+                  changed=true
+                fi
+              done
             fi
           fi
           echo "xctoolrunner=$changed" >> "$GITHUB_OUTPUT"
