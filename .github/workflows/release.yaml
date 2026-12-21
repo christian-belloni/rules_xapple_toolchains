@@ -153,9 +153,15 @@ jobs:
         run: |
           tag="${{ inputs.tag_name || github.ref_name }}"
           version="${tag#v}"
+          # The windows binaries carry an .exe suffix; key on the triple, not
+          # the runner OS (the windows cross-compile runs on a linux runner).
+          binary=xctoolrunner
+          case "${{ matrix.triple }}" in
+            *windows*) binary=xctoolrunner.exe ;;
+          esac
           mkdir -p dist
-          cp bazel-bin/tools/crates/xctoolrunner/xctoolrunner dist/xctoolrunner
-          files=(xctoolrunner)
+          cp "bazel-bin/tools/crates/xctoolrunner/$binary" "dist/$binary"
+          files=("$binary")
           if [ -f LICENSE ]; then
             cp LICENSE dist/
             files+=(LICENSE)
