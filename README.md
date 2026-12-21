@@ -19,7 +19,7 @@ hermetic-llvm's default Apple CDN download.
 - The resulting `.app` matches a native rules_apple build except for the code
   signature (signing is not implemented yet) and Xcode/SDK metadata fields in
   `Info.plist`.
-- Signing is intentionally deferred; `//toolchains` swaps rules_apple's
+- Signing is intentionally deferred; `@rules_xapple_toolchains//toolchains` swaps rules_apple's
   codesigning tool for a no-op that reports what it would have signed.
 
 ## Setup
@@ -85,7 +85,7 @@ macos_application(
 Build:
 
 ```sh
-bazel build --config=macos //examples/macos_app:HelloApp
+bazel build --config=macos @rules_xapple_toolchains//examples/macos_app:HelloApp
 ```
 
 iOS device builds additionally need an iPhoneOS SDK archive, see
@@ -93,17 +93,18 @@ iOS device builds additionally need an iPhoneOS SDK archive, see
 
 ## The SDK tarball (the only Mac-only step)
 
-The SDKs are packaged by the `//tools:package_sdks` executable rule. Besides
+The SDKs are packaged by the `@rules_xapple_toolchains//tools:package_sdks`
+executable rule. Besides
 the SDK archive it records the ibtool device canvas table from the host
 Xcode, so storyboard compilation knows the canvas size of each
 `<device id="...">`:
 
 ```sh
 # Package both SDKs into dist/ and record dist/ibtool_devices.json.
-bazel run //tools:package_sdks
+bazel run @rules_xapple_toolchains//tools:package_sdks
 
 # Package only the iPhoneOS SDK and refresh the checked-in table.
-bazel run //tools:package_sdks -- \
+bazel run @rules_xapple_toolchains//tools:package_sdks -- \
   --platform iphoneos \
   --device-table "$PWD/tools/ibtool_devices.json"
 ```
@@ -123,15 +124,11 @@ C/C++ toolchain and the Swift toolchain read the Swift standard library from
 it (`@macos_sdk//sysroot:usr/lib/swift`), so the SDK is configured and
 extracted once.
 
-Underneath, `tools/make_macos_sdk_tarball.sh` packages the host Xcode's SDK
-into a deterministic, self-hostable archive and prints the matching
-`osx.from_archive(...)` snippet for hermetic-llvm. The archive contains only
-Apple SDK content: it must be hosted privately, as Apple's license does not
-allow redistribution.
-
-```sh
-tools/make_macos_sdk_tarball.sh --output dist/MacOSX.sdk.tar.gz
-```
+Underneath, `tools/make_macos_sdk_tarball.sh` in the module packages the host
+Xcode's SDK into a deterministic, self-hostable archive and prints the
+matching `osx.from_archive(...)` snippet for hermetic-llvm. The archive
+contains only Apple SDK content: it must be hosted privately, as Apple's
+license does not allow redistribution.
 
 By default hermetic-llvm downloads the macOS SDK from Apple's CDN, so no Mac
 is involved at all unless you want a specific Xcode SDK.
@@ -140,10 +137,10 @@ For iOS device builds, package the iPhoneOS SDK the same way and point the
 llvm module at it (the SDK cannot be redistributed):
 
 ```sh
-tools/make_macos_sdk_tarball.sh --platform iphoneos --output dist/iPhoneOS.sdk.tar.gz
-XAPPLE_IPHONEOS_SDK_URL=file://$PWD/dist/iPhoneOS.sdk.tar.gz \
+bazel run @rules_xapple_toolchains//tools:package_sdks -- --platform iphoneos
+XAPPLE_IPHONEOS_SDK_URL=file://$PWD/dist/iphoneos.sdk.tar.gz \
 XAPPLE_IPHONEOS_SDK_SHA256=<sha256> \
-  bazel build --config=ios //examples/ios_app:HelloIOS
+  bazel build --config=ios @rules_xapple_toolchains//examples/ios_app:HelloIOS
 ```
 
 ## Design
@@ -156,7 +153,7 @@ XAPPLE_IPHONEOS_SDK_SHA256=<sha256> \
     platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
 - The cc toolchain comes from hermetic-llvm (hermetic clang, `ld64.lld` and
   an SDK sysroot); Swift uses rules_swift.
-- Apple targets are described by `//platforms`, which combine
+- Apple targets are described by `@rules_xapple_toolchains//platforms`, which combine
   hermetic-llvm's target constraints with apple_support's Apple constraints.
 
 ## Patches
@@ -203,7 +200,8 @@ inspect artifacts built through actiond.
 ## Known limitations
 
 - Code signing is not implemented; the bundle is unsigned.
-- `xctoolrunner` is provided by the Rust implementation in `//tools` and is
+- `xctoolrunner` is provided by the Rust implementation in
+  `@rules_xapple_toolchains//tools` and is
   wired into rules_apple's Mac tools toolchain, where it also acts as the
   `xctoolrunner` dispatcher. It covers image, color and app icon renditions;
   `ibtool` covers basic storyboards (views, image views, colors, layout
