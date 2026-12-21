@@ -143,6 +143,23 @@ XAPPLE_IPHONEOS_SDK_SHA256=<sha256> \
   bazel build --config=ios @rules_xapple_toolchains//examples/ios_app:HelloIOS
 ```
 
+### Storing the SDK in S3
+
+`@rules_xapple_toolchains//tools:sdk_upload` uploads a packaged SDK archive to
+S3 and prints the environment that consumes it (requires the AWS CLI):
+
+```sh
+bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
+  --bucket s3://my-bucket/sdks \
+  --file dist/iphoneos.sdk.tar.gz
+```
+
+Downloading an `s3://` URL goes through Bazel's downloader, so add rules_s3 to
+your MODULE.bazel and configure its credential helper (see the rules_s3
+README), then export the printed `XAPPLE_IPHONEOS_SDK_URL` and
+`XAPPLE_IPHONEOS_SDK_SHA256`. rules_s3's `s3_file` / `s3_archive` repository
+rules can also pin individual artifacts in MODULE.bazel.
+
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
