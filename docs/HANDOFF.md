@@ -38,7 +38,10 @@ iOS mobile apps, Swift) on a Linux executor.
 - `patches/apple_support/0001-drop-requires-darwin.patch`
 - `patches/rules_apple/0007-remote-unsigned-bundling.patch`
 - `toolchains/mac_tools.bzl` - Mac tools toolchain; `xctoolrunner` dispatches
-  actool and ibtool.
+  actool and ibtool. It is registered for both Linux executors
+  (`//toolchains:mac_tools_linux`) and Mac hosts (`mac_tools_darwin`) so
+  Xcode's tools are never used as a fallback: the ibtool actions fail loudly
+  if the toolchain does not provide the device table.
 - `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
   (published as `actool-<version>-<triple>.tar.gz` until the next release).
 - `tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs), the Python

@@ -39,6 +39,7 @@ device_table(
 register_toolchains("@llvm_toolchains//:all")
 
 register_toolchains("//toolchains:mac_tools_linux")
+register_toolchains("//toolchains:mac_tools_darwin")
 register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//swift_toolchain:macos_swift")
 register_toolchains("//toolchains:linux_test_toolchain")

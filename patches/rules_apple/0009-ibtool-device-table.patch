@@ -38,7 +38,7 @@
      """Creates an action that compiles a storyboard.
  
      Args:
-@@ -71,28 +72,32 @@
+@@ -71,28 +72,36 @@
  
      # Standard ibtool options.
      args.add("--minimum-deployment-target", min_os)
@@ -49,10 +49,14 @@
          swift_module,
 -        xctoolrunner_support.prefixed_path(input_file.path),
      ])
-+    inputs = [input_file]
-+    if device_table:
-+        args.add("--xapple-device-table", device_table.path)
-+        inputs.append(device_table)
++    if not device_table:
++        fail(
++            "The selected Mac tools toolchain provides no ibtool device table: " +
++            "xctoolrunner's ibtool is not available. Refusing to fall back to " +
++            "Xcode's ibtool.",
++        )
++    args.add("--xapple-device-table", device_table.path)
++    inputs = [input_file, device_table]
 +    args.add(xctoolrunner_support.prefixed_path(input_file.path))
  
      apple_support.run(
