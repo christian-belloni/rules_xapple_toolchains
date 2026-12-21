@@ -118,6 +118,11 @@ tools toolchain passes to `xctoolrunner` as `--xapple-device-table`. When no
 SDK is configured, the checked-in `tools/ibtool_devices.json` is used, so
 macOS-only builds work without an SDK archive.
 
+The macOS SDK repository materialized by hermetic-llvm is shared: both the
+C/C++ toolchain and the Swift toolchain read the Swift standard library from
+it (`@macos_sdk//sysroot:usr/lib/swift`), so the SDK is configured and
+extracted once.
+
 Underneath, `tools/make_macos_sdk_tarball.sh` packages the host Xcode's SDK
 into a deterministic, self-hostable archive and prints the matching
 `osx.from_archive(...)` snippet for hermetic-llvm. The archive contains only

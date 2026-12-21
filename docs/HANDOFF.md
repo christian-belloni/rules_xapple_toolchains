@@ -25,7 +25,7 @@ iOS mobile apps, Swift) on a Linux executor.
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.13`.
+  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.14`.
 
 ## Key files
 
@@ -71,7 +71,11 @@ iOS mobile apps, Swift) on a Linux executor.
   so the SDK is configured and extracted once. Without it, the
   `XAPPLE_MACOS_SDK_URL`/`_SHA256` archive or the host Xcode is used.
 - `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
-  `--config=ios` (target platforms). `bazelrc.fragment` is the copy-paste
+  `--config=ios` (target platforms).
+- Bazel's repository cache does not key on the contents of directory
+  artifacts, so after the SDK repositories change content (a new SDK archive,
+  a changed include list) drop the dependent repos - or the whole
+  `external/` entry - before rebuilding, otherwise the old fetch is reused. `bazelrc.fragment` is the copy-paste
   version for consumers, `overrides.MODULE.bazel` the root-module overrides
   they must include.
 - Dependency versions track BCR latest (`platforms` 1.1.0, `apple_support`
