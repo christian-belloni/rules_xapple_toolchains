@@ -4,3 +4,5 @@
 
 tools/target/
 tools/fixtures/**/expected/
+/smoke/consumer/bazel-*
+/smoke/consumer/MODULE.bazel.lock

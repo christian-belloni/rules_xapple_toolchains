@@ -1,0 +1,35 @@
+--- a/apple/internal/compilation_support.bzl
++++ b/apple/internal/compilation_support.bzl
+@@ -294,10 +294,7 @@
+         )
+ 
+     # TODO: Delete feature check and else branch when we drop Bazel 8 support (see f4a3fa40)
+-    if cc_common.is_enabled(
+-        feature_configuration = feature_configuration,
+-        feature_name = "use_cpp_variables_for_objc_executable",
+-    ):
++    if True:
+         return _register_configuration_specific_link_actions_with_cpp_variables(
+             additional_outputs = additional_outputs,
+             apple_platform_info = apple_platform_info,
+@@ -371,7 +368,7 @@
+         build_config = apple_platform_info.target_build_config,
+         cc_toolchain = common_variables.toolchain,
+         feature_configuration = feature_configuration,
+-        language = "objc",
++        language = "c++",
+         linking_contexts = [cc_linking_context],
+         main_output = binary,
+         name = name,
+@@ -449,9 +446,9 @@
+                 user_link_flags = new_flags,
+             ))
+ 
+-    # Why does linker_input not expose linkstamp?  This needs to be fixed.
++    # Linkstamps are not exposed by the current CcLinkingContext API and are
++    # not used by the bundling rules; keep an empty linker input for the owner.
+     linker_inputs.append(cc_common.create_linker_input(
+-        linkstamps = cc_linking_context.linkstamps(),
+         owner = owner,
+     ))
+ 

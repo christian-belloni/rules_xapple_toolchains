@@ -1,0 +1,5 @@
+# Included by MODULE.bazel (and by consumers, see README).
+
+exports_files([
+    "overrides.MODULE.bazel",
+])

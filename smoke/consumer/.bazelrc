@@ -1,0 +1,2 @@
+# Consumer smoke module: the documented setup, nothing more.
+try-import %workspace%/bazelrc.fragment

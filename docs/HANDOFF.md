@@ -91,13 +91,29 @@ iOS mobile apps, Swift) on a Linux executor.
 
 ## Releases
 
+Release checklist:
+
+1. Review `patches/`: drop patches that upstream now provides, regenerate
+   the ones that no longer apply, and re-read the justification in each.
+2. Keep `overrides.MODULE.bazel` in sync with the patches (`MODULE.bazel`
+   includes it); re-copy it and `patches/` into `smoke/consumer/` when they
+   change.
+3. Check for new versions of the modules we consume (BCR `metadata.json` for
+   each `bazel_dep`) and bump `MODULE.bazel`.
+4. Build the examples on both platforms and run `bazel test //...`, plus the
+   consumer smoke module (`cd smoke/consumer && bazel build --config=macos
+   //...`).
+5. Bump `module(version=...)`, the prebuilt version and its `sha256s`
+   entries (from the release assets) together; a stale hash fails the
+   download.
+6. Tag `v<version>` and push the tag.
+
 - Tag `v*` triggers `.github/workflows/release.yaml`.
 - `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
   unchanged binaries are reused from the previous release.
 - `MODULE.bazel` references a tools version through
   `prebuilt.tool(name = "xapple_tools", version = ...)`.
-- Bump `module(version=...)`, the prebuilt version and its `sha256s` entries
-  (from the release assets) together; a stale hash fails the download.
+
 
 ## Swift cross-compilation spike
 

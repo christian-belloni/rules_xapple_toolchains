@@ -1,0 +1,16 @@
+--- a/runtimes/resource_directory.bzl
++++ b/runtimes/resource_directory.bzl
+@@ -51,6 +51,13 @@
+         )
+         staged.append(out)
+ 
++    if not staged:
++        # An empty tree artifact is dropped by some remote executors (e.g.
++        # actiond), so always stage a marker file in the resource directory.
++        marker = ctx.actions.declare_file("%s/.keep" % staging_prefix)
++        ctx.actions.write(output = marker, content = "")
++        staged.append(marker)
++
+     copy_to_directory_bin = ctx.toolchains["@bazel_lib//lib:copy_to_directory_toolchain_type"].copy_to_directory_info.bin
+     out_dir = ctx.actions.declare_directory(ctx.label.name)
+     copy_to_directory_bin_action(

@@ -1,0 +1,12 @@
+--- a/lib/apple_support.bzl
++++ b/lib/apple_support.bzl
+@@ -361,6 +361,9 @@
+ 
+     # Add the Xcode execution requirements last to avoid clients overriding these values.
+     merged_execution_requirements.update(xcode_config.execution_info())
++    # xapple: our Xcode tools are hermetic Linux binaries; the action does not
++    # need to run on Darwin.
++    merged_execution_requirements.pop("requires-darwin", None)
+ 
+     processed_args["env"] = merged_env
+     processed_args["execution_requirements"] = merged_execution_requirements

@@ -1,34 +1,31 @@
-diff -ruN a/apple/internal/partials/support/resources_support.bzl b/apple/internal/partials/support/resources_support.bzl
---- a/apple/internal/partials/support/resources_support.bzl	2026-12-21 12:30:45
-+++ b/apple/internal/partials/support/resources_support.bzl	2026-12-21 13:03:08
-@@ -710,6 +710,7 @@
-         **_kwargs):
-     """Processes storyboard files."""
-     swift_module = swift_module or rule_label.name
-+    ibtool_device_table = apple_mac_toolchain_info.ibtool_device_table
- 
-     # First, compile all the storyboard files and collect the output folders.
-     compiled_storyboardcs = []
-@@ -738,6 +739,7 @@
+--- a/apple/internal/partials/support/resources_support.bzl
++++ b/apple/internal/partials/support/resources_support.bzl
+@@ -728,16 +728,17 @@
+             actions = actions,
+             target_name = rule_label.name,
+             output_discriminator = output_discriminator,
+             dir_name = storyboardc_path,
+         )
+         origin_short_paths.append(storyboard.short_path)
+         resource_actions.compile_storyboard(
+             actions = actions,
++            device_table = getattr(apple_mac_toolchain_info, "ibtool_device_table", None),
+             input_file = storyboard,
+             mac_exec_group = mac_exec_group,
              output_dir = storyboardc_dir,
              platform_prerequisites = platform_prerequisites,
              swift_module = swift_module,
-+            device_table = ibtool_device_table,
              xctoolrunner = apple_mac_toolchain_info.xctoolrunner,
          )
          compiled_storyboardcs.append(storyboardc_dir)
-@@ -830,6 +832,7 @@
-         **_kwargs):
-     """Processes Xib files."""
-     swift_module = swift_module or rule_label.name
-+    ibtool_device_table = apple_mac_toolchain_info.ibtool_device_table
-     nib_files = []
-     processed_origins = {}
-     for file in files.to_list():
-diff -ruN a/apple/internal/resource_actions/ibtool.bzl b/apple/internal/resource_actions/ibtool.bzl
---- a/apple/internal/resource_actions/ibtool.bzl	2026-12-21 12:30:45
-+++ b/apple/internal/resource_actions/ibtool.bzl	2026-12-21 13:03:08
-@@ -35,6 +35,7 @@
+--- a/apple/internal/resource_actions/ibtool.bzl
++++ b/apple/internal/resource_actions/ibtool.bzl
+@@ -30,16 +30,17 @@
+     "//apple/internal/utils:xctoolrunner.bzl",
+     xctoolrunner_support = "xctoolrunner",
+ )
+ 
+ def compile_storyboard(
          *,
          actions,
          mac_exec_group,
@@ -36,21 +33,43 @@ diff -ruN a/apple/internal/resource_actions/ibtool.bzl b/apple/internal/resource
          input_file,
          output_dir,
          platform_prerequisites,
-@@ -76,6 +77,8 @@
+         swift_module,
+         xctoolrunner):
+     """Creates an action that compiles a storyboard.
+ 
+     Args:
+@@ -71,28 +72,32 @@
+ 
+     # Standard ibtool options.
+     args.add("--minimum-deployment-target", min_os)
+     args.add_all(families, before_each = "--target-device")
+ 
      args.add_all([
          "--module",
          swift_module,
-+        "--xapple-device-table",
-+        device_table.path,
-         xctoolrunner_support.prefixed_path(input_file.path),
+-        xctoolrunner_support.prefixed_path(input_file.path),
      ])
++    inputs = [input_file]
++    if device_table:
++        args.add("--xapple-device-table", device_table.path)
++        inputs.append(device_table)
++    args.add(xctoolrunner_support.prefixed_path(input_file.path))
  
-@@ -87,7 +90,7 @@
+     apple_support.run(
+         actions = actions,
+         arguments = [args],
+         apple_fragment = platform_prerequisites.apple_fragment,
+         env = shared_environment.default_env,
          exec_group = mac_exec_group,
          executable = xctoolrunner,
          execution_requirements = {"no-sandbox": "1"},
 -        inputs = [input_file],
-+        inputs = [input_file, device_table],
++        inputs = inputs,
          mnemonic = "StoryboardCompile",
          outputs = [output_dir],
          xcode_config = platform_prerequisites.xcode_version_config,
+     )
+ 
+ def link_storyboards(
+         *,
+         actions,

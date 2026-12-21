@@ -24,6 +24,8 @@ build:ios --@apple_support//platforms:ios_arm64_platform=@rules_xapple_toolchain
 
 # Remote execution on a Linux worker ----------------------------------------
 # The executor address and the exec properties depend on the deployment.
+# `@llvm` is referenced directly below, so a workspace using this config needs
+# its own bazel_dep on llvm (or its own execution platform label).
 build:remote --extra_execution_platforms=@llvm//platforms:linux_aarch64
 build:remote --spawn_strategy=remote
 build:remote --genrule_strategy=remote

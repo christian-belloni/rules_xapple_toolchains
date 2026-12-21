@@ -1,0 +1,11 @@
+exports_files([
+    "0001-linux-execution.patch",
+    "0002-linux-cc-toolchain-forwarder.patch",
+    "0003-plisttool-without-plutil.patch",
+    "0004-cpp-link-for-objc-executable.patch",
+    "0005-bundletool-writable-tree.patch",
+    "0007-remote-unsigned-bundling.patch",
+    "0008-llvm-strip.patch",
+    "0009-ibtool-device-table.patch",
+    "0010-tree-artifacts-default.patch",
+])

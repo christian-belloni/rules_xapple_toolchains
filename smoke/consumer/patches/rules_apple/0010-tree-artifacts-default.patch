@@ -1,0 +1,13 @@
+--- a/apple/build_settings/build_settings.bzl
++++ b/apple/build_settings/build_settings.bzl
+@@ -76,7 +76,9 @@
+         doc = """
+ Enables Bazel's tree artifacts for Apple bundle rules (instead of archives).
+ """,
+-        default = False,
++        # rules_xapple_toolchains: default to tree artifacts, the only
++        # bundling path that works without a full macOS userland.
++        default = True,
+     ),
+     "trim_lproj_locales": struct(
+         doc = """

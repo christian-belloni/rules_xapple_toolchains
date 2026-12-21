@@ -40,9 +40,10 @@ archive_override(
 # local_path_override(module_name = "rules_xapple_toolchains", path = "/path/to/rules_xapple_toolchains")
 ```
 
-Bazel only honors version overrides from the root module, so the Apple patches
-have to be declared by your workspace. Copy `overrides.MODULE.bazel` from the
-module into your workspace and include it (or paste the blocks directly):
+Bazel only honors version overrides from the root module, and only applies
+patches stored in your main repository, so your workspace has to vendor both.
+Copy `overrides.MODULE.bazel` and the `patches/` directory from the module into
+your workspace and include the overrides (or paste the blocks directly):
 
 ```starlark
 include("//:overrides.MODULE.bazel")
@@ -173,6 +174,15 @@ Patches are applied with `single_version_override` and are listed in
 
 ```sh
 bazel test --config=actiond --config=macos --strategy=TestRunner=local //...
+```
+
+`smoke/consumer` is a nested workspace that consumes this module the way
+another project would (vendored `overrides.MODULE.bazel` and `patches/`,
+`bazelrc.fragment`, `local_path_override`):
+
+```sh
+cd smoke/consumer
+bazel build --config=macos //...
 ```
 
 `--strategy=TestRunner=local` is needed because Bazel's test wrapper is a

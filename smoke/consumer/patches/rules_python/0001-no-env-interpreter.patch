@@ -1,0 +1,20 @@
+--- a/python/private/stage1_bootstrap_template.sh
++++ b/python/private/stage1_bootstrap_template.sh
+@@ -396,15 +396,11 @@
+ 
+ export RUNFILES_DIR
+ 
+-if command -v env >/dev/null 2>&1; then
+-  ENV_CMD="env"
+-else
+-  ENV_CMD="/usr/bin/env"
++if [[ ${#interpreter_env[@]} -gt 0 ]]; then
++  export "${interpreter_env[@]}"
+ fi
+ 
+ command=(
+-  "$ENV_CMD"
+-  "${interpreter_env[@]}"
+   "$python_exe"
+   "${interpreter_args[@]}"
+   "${INTERPRETER_ARGS_FROM_TARGET[@]}"

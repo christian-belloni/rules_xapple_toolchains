@@ -1,0 +1,56 @@
+diff -ruN a/apple/internal/partials/support/resources_support.bzl b/apple/internal/partials/support/resources_support.bzl
+--- a/apple/internal/partials/support/resources_support.bzl	2026-12-21 12:30:45
++++ b/apple/internal/partials/support/resources_support.bzl	2026-12-21 13:03:08
+@@ -710,6 +710,7 @@
+         **_kwargs):
+     """Processes storyboard files."""
+     swift_module = swift_module or rule_label.name
++    ibtool_device_table = apple_mac_toolchain_info.ibtool_device_table
+ 
+     # First, compile all the storyboard files and collect the output folders.
+     compiled_storyboardcs = []
+@@ -738,6 +739,7 @@
+             output_dir = storyboardc_dir,
+             platform_prerequisites = platform_prerequisites,
+             swift_module = swift_module,
++            device_table = ibtool_device_table,
+             xctoolrunner = apple_mac_toolchain_info.xctoolrunner,
+         )
+         compiled_storyboardcs.append(storyboardc_dir)
+@@ -830,6 +832,7 @@
+         **_kwargs):
+     """Processes Xib files."""
+     swift_module = swift_module or rule_label.name
++    ibtool_device_table = apple_mac_toolchain_info.ibtool_device_table
+     nib_files = []
+     processed_origins = {}
+     for file in files.to_list():
+diff -ruN a/apple/internal/resource_actions/ibtool.bzl b/apple/internal/resource_actions/ibtool.bzl
+--- a/apple/internal/resource_actions/ibtool.bzl	2026-12-21 12:30:45
++++ b/apple/internal/resource_actions/ibtool.bzl	2026-12-21 13:03:08
+@@ -35,6 +35,7 @@
+         *,
+         actions,
+         mac_exec_group,
++        device_table,
+         input_file,
+         output_dir,
+         platform_prerequisites,
+@@ -76,6 +77,8 @@
+     args.add_all([
+         "--module",
+         swift_module,
++        "--xapple-device-table",
++        device_table.path,
+         xctoolrunner_support.prefixed_path(input_file.path),
+     ])
+ 
+@@ -87,7 +90,7 @@
+         exec_group = mac_exec_group,
+         executable = xctoolrunner,
+         execution_requirements = {"no-sandbox": "1"},
+-        inputs = [input_file],
++        inputs = [input_file, device_table],
+         mnemonic = "StoryboardCompile",
+         outputs = [output_dir],
+         xcode_config = platform_prerequisites.xcode_version_config,
