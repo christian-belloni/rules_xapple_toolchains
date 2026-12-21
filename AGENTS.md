@@ -1,47 +1,88 @@
 # AGENTS
 
-State of `rules_xapple_toolchains` for a fresh agent session.
+Instructions and context for agents working in `rules_xapple_toolchains`.
 
-## What this repo is
+## Repository
 
 Bazel toolchains for cross-compiling and bundling Apple targets from a
 non-Apple host (Linux), built on hermetic-llvm, rules_apple and rules_swift.
 The long-term goal is compiling the Apple client targets (macOS desktop and
 iOS mobile apps, Swift) on a Linux executor.
 
-## What works
+## Status
+
+What works:
 
 - `macos_application` builds end to end on Linux (validated through actiond).
 - `ios_application` **device** bundles build end to end on Linux (C-only
   example `//examples/ios_app:HelloIOS`, Mach-O arm64 output).
 - Swift cross-compilation: `swift_library` compiles for iOS device (arm64)
-  and macOS arm64 with the Linux Swift compiler, and
-  `//swift_toolchain:HelloSwiftIOS` links a full `.app` (see the spike
-  section below).
+  and macOS arm64 with the Linux Swift compiler; `//swift_toolchain:HelloSwiftIOS`
+  and `:HelloSwiftMac` link full `.app` bundles (see the Swift notes below).
 - `xctoolrunner` is a full Rust implementation in `//tools` and is wired into
-  rules_apple's Mac tools toolchain as the `xctoolrunner` dispatcher.
-  It compiles image sets, color sets, appearances, macOS/iOS app icons,
-  packed atlases (`KLNI`), `SISM`, `BITMAPKEYS`, `.icns`, loose iOS icon
-  PNGs and partial Info.plists. Output is structurally at parity with
-  actool for client-shaped catalogs.
+  rules_apple's Mac tools toolchain as the `xctoolrunner` dispatcher. It
+  compiles image sets, color sets, appearances, macOS/iOS app icons, packed
+  atlases (`KLNI`), `SISM`, `BITMAPKEYS`, `.icns`, loose iOS icon PNGs and
+  partial Info.plists, with structural parity to actool for client-shaped
+  catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.22`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.22`.
+
+Known gaps:
+
+- `ibtool` covers the LaunchScreen shape (UIView/UIImageView trees, colors,
+  layout guides, proxies, class swapper, outlet connections, `.storyboardc`
+  and `Info.plist`) with object-graph parity against Xcode, recorded by
+  `tools/record_ibtool_expected.sh`. Other UIKit elements fail loudly.
+  `UIBounds`/`UICenter` follow ibtool: the root view is encoded at the
+  `<device>` screen size (orientation-aware), other views at their rect.
+  The device canvas table is generated from the host Xcode by
+  `bazel run //tools:package_sdks` and written into packaged SDKs at
+  `usr/share/xapple/ibtool_devices.json`. The `@ibtool_device_table` repo
+  (`tools/device_table.bzl`) reads it from the configured SDK archive, with a
+  checked-in fallback for macOS-only builds, and the Mac tools toolchain
+  passes it as `--xapple-device-table`.
+- No `momc`/`metal`/`coremlc`, no `xcstringstool`.
+- Xcode-only tools still dispatched through `xctoolrunner`: `momc`/`mapc`,
+  `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,
+  `docc`, `alticonstool`, `dossier_codesigningtool`, `main_thread_checker_tool`,
+  `app_intents_nl_training_tool`, `clangrttool`, `swift_stdlib_tool`.
+- Binary utilities: `strip` runs the hermetic `llvm-strip`
+  (`patches/rules_apple/0008-llvm-strip.patch`). Multi-arch dSYM merging still
+  calls Xcode `lipo`; wiring `llvm-lipo` means threading a tool through
+  rules_apple's debug symbols partial. `install_name_tool` only appears in a
+  docstring, so there is nothing to wire there.
+- Code signing is a no-op; entitlements/profiles/app groups are not applied.
+- iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
+- Asset identifier hash is unknown (a placeholder is used consistently).
+- The Swift toolchain relies on the worker userland for libgcc_s, libstdc++,
+  libncurses6 and libsqlite3 (actiond's runtime image lacks them;
+  `swift_toolchain/cxx_runtime.bzl` has the per-action workaround).
+
+Open work:
+
+1. Integrate the toolchain into the Client build.
+2. Provide the Xcode-toolchain pieces (layouts, compatibility libraries,
+   Swift dylibs) through a supported archive so the workaround flags can go.
+3. Resolve the `SDKSettings.json`/`SwiftShims` interaction (see below).
 
 ## Key files
 
-- `MODULE.bazel` - module graph, toolchain registrations, `llvm`/`rules_apple`/
-  `apple_support`/`rules_python` overrides.
+- `MODULE.bazel` - module graph, toolchain registrations,
+  `llvm`/`rules_apple`/`apple_support`/`rules_python` overrides.
 - `patches/llvm/0001-resource-directory-placeholder.patch` - actiond empty
   tree-artifact workaround.
 - `patches/llvm/0002-ios-device-support.patch` - iOS/Darwin target platform,
-  iPhoneOS SDK repo, toolchain args, compiler-rt fixes.
+  iPhoneOS SDK repository, toolchain args, compiler-rt fixes, and the
+  `osx` extension changes (SDK include/exclude lists, `all_frameworks`).
 - `patches/apple_support/0001-drop-requires-darwin.patch`
 - `patches/rules_apple/0007-remote-unsigned-bundling.patch`
 - `toolchains/mac_tools.bzl` - Mac tools toolchain; `xctoolrunner` dispatches
-  actool and ibtool. It is registered for both Linux executors
-  (`//toolchains/mac_tools/linux`) and Mac hosts (`//toolchains/mac_tools/darwin`) so
-  Xcode's tools are never used as a fallback: the ibtool actions fail loudly
-  if the toolchain does not provide the device table.
+  actool and ibtool. Registered for both Linux executors
+  (`//toolchains/mac_tools/linux`) and Mac hosts
+  (`//toolchains/mac_tools/darwin`) so Xcode's tools are never a fallback:
+  ibtool actions fail loudly if the toolchain does not provide the device
+  table.
 - `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
   (published as `actool-<version>-<triple>.tar.gz` until the next release).
 - `tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs), the Python
@@ -57,61 +98,84 @@ iOS mobile apps, Swift) on a Linux executor.
   looks like a hung action.
 - Xcode 27.2 / Swift 6.4.2 on the Mac.
 - iPhoneOS SDK is Mac-only to produce and not redistributable:
-  `tools/make_macos_sdk_tarball.sh --platform iphoneos --output dist/iPhoneOS.sdk.tar.gz`
-  then set `XAPPLE_IPHONEOS_SDK_URL` and `XAPPLE_IPHONEOS_SDK_SHA256`.
-  A local archive used in development:
-  `/private/var/folders/.../opencode/iPhoneOS.sdk.tar.gz`
-  (sha256 `33ae34c4e340108c05213cc5cf2e0cb2207e07a1126aaed1b723cce25676cbd4`).
-  The script also merges the matching Xcode toolchain Swift resources
+  `tools/make_macos_sdk_tarball.sh --platform iphoneos --output dist/iPhoneOS.sdk.tar.gz`,
+  then set `XAPPLE_IPHONEOS_SDK_URL`/`XAPPLE_IPHONEOS_SDK_SHA256` or use
+  `osx.ios_from_archive(...)`.
+  The script merges the matching Xcode toolchain Swift resources
   (`layouts-*.yaml`, `libswiftCompatibility*.a`, dylibs) into the SDK's
   `usr/lib/swift`, because Swift needs them but they are not part of the SDK.
-  The macOS Swift stdlib is read from `@macos_sdk`, the SDK repository
-  hermetic-llvm already materializes (host Xcode with
-  `BAZEL_MACOS_USE_HOST_SDK=1`, an `osx.from_archive` tag, or Apple's CDN),
-  so the SDK is configured and extracted once. Without it, the
-  `XAPPLE_MACOS_SDK_URL`/`_SHA256` archive or the host Xcode is used.
-- `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
+  The macOS Swift stdlib is read from `@macos_sdk` (host Xcode with
+  `BAZEL_MACOS_USE_HOST_SDK=1`, an `osx.from_archive` tag, or Apple's CDN), so
+  the SDK is configured and extracted once. Without it,
+  `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode is used.
+- `.bazelrc`: `--config=actiond` (remote exec), `--config=macos` /
   `--config=ios` (target platforms). SDK upload settings come from
   `//tools:s3_bucket`, `s3_endpoint` and `aws_profile` flags.
-- Bazel's repository cache does not key on the contents of directory
-  artifacts, so after the SDK repositories change content (a new SDK archive,
-  a changed include list) drop the dependent repos - or the whole
-  `external/` entry - before rebuilding, otherwise the old fetch is reused. `bazelrc.fragment` is the copy-paste
-  version for consumers, `overrides.MODULE.bazel` the root-module overrides
-  they must include.
+- Repository cache caveat: it does not key on the contents of directory
+  artifacts. After SDK repositories change content (new SDK archive, changed
+  include list), drop the dependent repos - or the whole `external/` entry -
+  before rebuilding, or the old fetch is reused. `bazelrc.fragment` is the
+  copy-paste version for consumers; `overrides.MODULE.bazel` holds the
+  root-module overrides they must include.
 - Dependency versions track BCR latest (`platforms` 1.1.0, `apple_support`
   2.14.0, `bazel_skylib` 1.9.2, `rules_cc` 0.2.31, `rules_shell` 0.10.0,
   `rules_swift` 4.5.0, `rules_apple` 5.5.0, `rules_python` 2.5.2, `llvm`
   0.8.27, `rules_rs` 0.2.7).
 - Alternative REAPI worker: NativeLink (`nativelink`, Rust). The official
   Docker image has no userland (actions cannot run in it); run the static
-  `aarch64-unknown-linux-musl` release binary inside a normal Linux container
-  instead, e.g. `ubuntu:24.04` with
-  `local_rbe_self_test.json5` from the NativeLink repo, then point Bazel at
-  it with `--remote_cache=grpc://localhost:<port>
+  `aarch64-unknown-linux-musl` release binary inside a normal Linux container,
+  e.g. `ubuntu:24.04` with `local_rbe_self_test.json5` from the NativeLink
+  repo, then point Bazel at it with `--remote_cache=grpc://localhost:<port>
   --remote_executor=grpc://localhost:<port>
   --remote_default_exec_properties=cpu_count=1 --spawn_strategy=remote
-  --remote_local_fallback=false --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
+  --remote_local_fallback=false
+  --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
   On this Mac Docker publishes the port on IPv6 only, so use `localhost`
-  (not `127.0.0.1`) in the Bazel URLs.
+  (not `127.0.0.1`) in Bazel URLs.
 - The Swift compiler needs `libncurses6` and `libsqlite3-0` in the worker
   userland (`apt-get install -y libncurses6 libsqlite3-0` in the container);
   libgcc_s/libstdc++ come from the base image. For minimal runtimes like
-  actiond's, `swift_toolchain/cxx_runtime.bzl` can ship them as action
-  inputs again.
+  actiond's, `swift_toolchain/cxx_runtime.bzl` can ship them as action inputs.
+- `bazel test //tools/... --config=actiond` fails in the worker runtime with
+  `rustc: libgcc_s.so.1: cannot open shared object file`; run those tests
+  locally instead.
+
+## Building and testing
+
+```sh
+cargo test --manifest-path tools/Cargo.toml
+bazel test //tools/...
+bazel build --config=macos //...
+bazel build //examples/macos_app_resources:HelloImageset --config=actiond --config=macos
+XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
+  bazel build //examples/ios_app:HelloIOS --config=actiond --config=ios
+XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
+  bazel build //swift_toolchain:hello_swift --config=actiond --config=ios
+XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
+  bazel build //swift_toolchain:HelloSwiftIOS --config=actiond --config=ios
+XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
+  bazel build //swift_toolchain:hello_swift --config=actiond --config=macos
+```
+
+- `//tests/app:macos_application_smoke_test` fails under a plain
+  `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
+  and a macOS target platform has no registered test toolchain. Pre-existing;
+  release CI does not run it.
+- `.bazelrc` has `--nocheck_visibility` in this workspace; do not rely on
+  visibility errors during local builds.
 
 ## Releases
 
-Release checklist:
+Checklist for a release:
 
-1. Review `patches/`: drop patches that upstream now provides, regenerate
-   the ones that no longer apply, and re-read the justification in each.
+1. Review `patches/`: drop patches upstream now provides, regenerate ones
+   that no longer apply, re-read each justification.
 2. Keep `overrides.MODULE.bazel` in sync with the patches (`MODULE.bazel`
    includes it); re-copy it and `patches/` into `smoke/consumer/` when they
    change.
-3. Check for new versions of the modules we consume (BCR `metadata.json` for
-   each `bazel_dep`) and bump `MODULE.bazel`.
-4. Build the examples on both platforms and run `bazel test //...`, plus the
+3. Check BCR `metadata.json` for new versions of each `bazel_dep` and bump
+   `MODULE.bazel`.
+4. Build the examples on both platforms, run `bazel test //...`, and build the
    consumer smoke module (`cd smoke/consumer && bazel build --config=macos
    //...`).
 5. Bump `module(version=...)`, the prebuilt version and its `sha256s`
@@ -123,12 +187,14 @@ Release checklist:
    `skip_tests` + `skip_binaries` (creates the release and source archive),
    then copy the previous release's `xctoolrunner-*` assets with the version
    renamed (or attach locally built ones), and only then let binaries run.
-   `force_binaries` rebuilds even when the change detection says nothing
-   changed. Once the assets exist, re-pin `sha256s` in MODULE.bazel.
+   `force_binaries` rebuilds even when change detection says nothing changed.
+   Once assets exist, re-pin `sha256s` in `MODULE.bazel`.
 8. Verify the published notes: `bazel run //ci:verify_release -- v<version>`.
 
+Mechanics:
+
 - Tag `v*` triggers `.github/workflows/release.yaml`.
-- `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
+- `ci/binaries_changed.py` detects whether `//tools` Rust inputs changed;
   unchanged binaries are reused from the previous release.
 - `ci/patched_modules.py` packages patched copies of the overridden modules
   from BCR and generates `overrides-archive.MODULE.bazel`; the release
@@ -136,33 +202,31 @@ Release checklist:
 - `MODULE.bazel` references a tools version through
   `prebuilt.tool(name = "xapple_tools", version = ...)`.
 
-
-## Swift cross-compilation spike
+## Swift cross-compilation notes
 
 Goal: compile Swift for iOS (then macOS) with a Linux Swift compiler and the
 Darwin Swift stdlib from Xcode.
 
-What works:
+Working setup:
 
 - Swift 6.4.2 for Linux aarch64 matches Xcode's Swift exactly.
 - Linux `swiftc` runs on actiond once C++ runtime deps are supplied
   (`swift_toolchain/cxx_runtime.bzl` downloads Ubuntu debs: libstdc++,
   libgcc_s, ncurses, tinfo, sqlite3, uuid, z).
-- rules_swift's hermetic hook (`swift_tools` + `swift_toolchain(swift_tools
-  = ...)`) is used, so the compiler is a declared input.
+- rules_swift's hermetic hook (`swift_tools` + `swift_toolchain(swift_tools = ...)`)
+  is used, so the compiler is a declared input.
 - `//swift_toolchain:ios_swift` and `:macos_swift` are registered;
   `swift_library` compiles for iOS device (arm64) and macOS arm64.
 - `//swift_toolchain:HelloSwiftIOS` and `:HelloSwiftMac` build complete
-  `.app` bundles: Swift compile, link against the SDK Swift runtime stubs,
-  bundle (Mach-O arm64 executables).
-- Works in both `-c opt` and the default fastbuild.
+  `.app` bundles: Swift compile, link against SDK Swift runtime stubs, bundle
+  (Mach-O arm64 executables). Works in `-c opt` and fastbuild.
 
-How it is wired:
+Wiring:
 
-- `swift_toolchain/swift_toolchain_repo.bzl` stages the Darwin standard
-  libraries under `<swift>/usr/lib/swift/{iphoneos,macosx}` (the compiler's
-  resource directory). iPhoneOS comes from `XAPPLE_IPHONEOS_SDK_URL`/
-  `_SHA256`; macOS from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode.
+- `swift_toolchain/swift_toolchain_repo.bzl` stages Darwin standard libraries
+  under `<swift>/usr/lib/swift/{iphoneos,macosx}` (the compiler's resource
+  directory). iPhoneOS comes from `XAPPLE_IPHONEOS_SDK_URL`/`_SHA256`; macOS
+  from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode.
 - `patches/rules_swift/0001-darwin-support.patch` - for `os` macos/ios:
   emits Darwin linkopts instead of the Linux/ELF ones (`-lstdc++`, `-lrt`,
   `swiftrt.o`, `-static-libgcc`, GNU ld flags), points `-L` at the staged
@@ -170,86 +234,34 @@ How it is wired:
   (Swift rejects the implied deployment minimum otherwise).
 - `patches/rules_swift/0002-macro-expansion-keep-file.patch` - the worker
   writes a `.keep` marker into the macro-expansion tree artifact because
-  actiond drops empty tree artifacts (without it fastbuild fails with
+  actiond drops empty tree artifacts (otherwise fastbuild fails with
   "mandatory output ... was not created").
 - `patches/llvm/0002-ios-device-support.patch` - iOS platform, iPhoneOS SDK
   repository (also excludes the duplicate libxml2 extern module map), and
   iOS-aware link flags (`-dead_strip`, no `--icf`).
 
-Known issues / constraints:
+Constraints:
 
-- `SDKSettings.json` must stay out of the SDK repositories: when the driver
-  learns the SDK name/version, the ClangImporter fails to resolve
-  `SwiftShims`. Consequence: `LC_BUILD_VERSION` records a default SDK
-  version.
-- rules_apple's `swift_stdlib_tool` (bundles Swift dylibs for
-  back-deployment) needs `DEVELOPER_DIR` and the runtime dylibs, which the
-  SDK archive does not provide. The examples use `minimum_os_version =
-  "26.0"` so rules_apple skips it.
+- `SDKSettings.json` must stay out of the SDK repositories for now: when the
+  driver learns the SDK name/version, it passes
+  `-target-sdk-version`/`-target-sdk-name` and clang runs with
+  `-fno-modulemap-allow-subdirectory-search`. `SwiftShims` is only reachable
+  as `<swift-resource-dir>/shims/module.modulemap` through implicit
+  subdirectory search, so the import fails (`no such module 'SwiftShims'`),
+  surfacing as "this SDK is not supported by the compiler". Consequence:
+  `LC_BUILD_VERSION` records a default SDK version. Reproduced locally with
+  the 6.4.2 Linux toolchain + iPhoneOS SDK archive in Docker;
+  `-Xcc -fmodulemap-allow-subdirectory-search` and
+  `-Xcc -I -Xcc <resource>/shims` did not fix it - trace the compiler's
+  module-map lookups before guessing more flags. The iOS SDK repo has no
+  `usr/lib/swift`; the macOS repo does include it.
+- rules_apple's `swift_stdlib_tool` (bundles Swift dylibs for back-deployment)
+  needs `DEVELOPER_DIR` and the runtime dylibs, which the SDK archive does
+  not provide. Examples use `minimum_os_version = "26.0"` so rules_apple
+  skips it.
 - Darwin deployment targets follow `--ios_minimum_os` / `--macos_minimum_os`
   when set, else `minimum_os_version` on the `swift_toolchain` (18.0 iOS,
   14.0 macOS).
-- `bazel test //tools/... --config=actiond` currently fails in the
-  worker runtime with `rustc: libgcc_s.so.1: cannot open shared object file`;
-  run the tests locally instead.
-
-Next steps:
-
-1. Integrate the toolchain into the Client build.
-2. Provide the Xcode-toolchain pieces (layouts, compatibility libraries,
-   Swift dylibs) through a supported archive so the workaround flags can go.
-3. Investigate the `SDKSettings.json`/`SwiftShims` interaction.
-
-## Known gaps
-
-- `ibtool` covers the LaunchScreen shape (UIView/UIImageView trees, colors,
-  layout guides, proxies, class swapper, outlet connections, `.storyboardc`
-  and `Info.plist`) with object-graph parity against Xcode recorded by
-  `tools/record_ibtool_expected.sh`. Other UIKit elements fail loudly.
-  `UIBounds`/`UICenter` follow ibtool: the root view is encoded at the
-  `<device>` screen size (orientation-aware), other views at their rect.
-  The device canvas table is generated from the host Xcode by
-  `bazel run //tools:package_sdks` and written into the packaged SDKs at
-  `usr/share/xapple/ibtool_devices.json`. The `@ibtool_device_table` repo
-  (tools/device_table.bzl) reads it from the configured SDK archive - with a
-  checked-in fallback for macOS-only builds - and the mac tools toolchain
-  passes it to the tool as `--xapple-device-table`.
-- No `momc`/`metal`/`coremlc`, no `xcstringstool`.
-- Xcode-only tools are still dispatched through `xctoolrunner`: `momc`/`mapc`,
-  `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,
-  `docc`, `alticonstool`, `dossier_codesigningtool`, `main_thread_checker_tool`,
-  `app_intents_nl_training_tool`, `clangrttool`, `swift_stdlib_tool`.
-- Binary utilities: `strip` now runs the hermetic `llvm-strip`
-  (`patches/rules_apple/0008-llvm-strip.patch`). Multi-arch dSYM merging still
-  calls the Xcode `lipo`; wiring `llvm-lipo` means threading a tool through
-  rules_apple's debug symbols partial. `install_name_tool` only appears in a
-  docstring, so there is nothing to wire there.
-- Code signing is a no-op; entitlements/profiles/app groups are not applied.
-- iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
-- Asset identifier hash is an unknown (placeholder used consistently).
-- The Swift toolchain relies on the worker userland for libgcc_s,
-  libstdc++, libncurses6 and libsqlite3 (actiond's runtime image lacks
-  them; `swift_toolchain/cxx_runtime.bzl` has the per-action workaround).
-- `//tests/app:macos_application_smoke_test` fails under a plain
-  `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
-  and a macOS target platform has no registered test toolchain. Pre-existing;
-  the release CI does not run it.
-
-## Useful commands
-
-```sh
-cargo test --manifest-path tools/Cargo.toml
-bazel test //tools/...
-bazel build //examples/macos_app_resources:HelloImageset --config=actiond --config=macos
-XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
-  bazel build //examples/ios_app:HelloIOS --config=actiond --config=ios
-XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
-  bazel build //swift_toolchain:hello_swift --config=actiond --config=ios
-XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
-  bazel build //swift_toolchain:HelloSwiftIOS --config=actiond --config=ios
-XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
-  bazel build //swift_toolchain:hello_swift --config=actiond --config=macos
-```
 
 ## Recent additions (0.0.14 - 0.0.22)
 
