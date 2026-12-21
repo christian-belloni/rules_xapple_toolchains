@@ -2,6 +2,29 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.20
+- SDK extraction prunes dangling symlinks (framework stubs of frameworks the
+  minimal sysroot lacks), fixing "file type ... not supported" failures with
+  packaged SDK tarballs.
+- `sdk_upload` reads `//tools:s3_bucket`, `s3_endpoint` and `aws_profile`
+  flags, so `.bazelrc` configures it.
+
+## 0.0.19
+- SDK archive extraction tolerates include patterns that match nothing
+  (bsdtar exits non-zero for them even though the extraction succeeded).
+
+## 0.0.18
+- `package_sdks` resolves its runfiles from any main repository, not only
+  this one.
+
+## 0.0.17
+- SDK archives can be referenced by label with
+  `osx.from_archive(archive = ...)` / `osx.ios_from_archive(archive = ...)`.
+
+## 0.0.16
+- The release workflow keeps the patched-archive attach job alive when tests
+  are skipped.
+
 ## 0.0.15
 - The macOS SDK is shared with hermetic-llvm's `@macos_sdk`: the Swift
   toolchain no longer resolves the SDK separately.

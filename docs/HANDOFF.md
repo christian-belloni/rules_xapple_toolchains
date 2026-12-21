@@ -71,7 +71,8 @@ iOS mobile apps, Swift) on a Linux executor.
   so the SDK is configured and extracted once. Without it, the
   `XAPPLE_MACOS_SDK_URL`/`_SHA256` archive or the host Xcode is used.
 - `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
-  `--config=ios` (target platforms).
+  `--config=ios` (target platforms). SDK upload settings come from
+  `//tools:s3_bucket`, `s3_endpoint` and `aws_profile` flags.
 - Bazel's repository cache does not key on the contents of directory
   artifacts, so after the SDK repositories change content (a new SDK archive,
   a changed include list) drop the dependent repos - or the whole
