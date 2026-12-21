@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.0.5",
+    version = "0.0.6",
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -90,10 +90,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.0.5",
-    # The v0.0.5 release was published as `actool-*`; the tool is now called
-    # xctoolrunner. Drop `artifact` once a release with the new name exists.
-    artifact = "actool",
+    version = "0.0.6",
     tool = "xctoolrunner",
     triples = [
         "aarch64-apple-darwin",
