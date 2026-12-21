@@ -166,6 +166,10 @@ Next steps:
   `tools/record_ibtool_expected.sh`. Other UIKit elements fail loudly.
   `UIBounds`/`UICenter` follow ibtool: the root view is encoded at the
   `<device>` screen size (orientation-aware), other views at their rect.
+  The device canvas table is generated from the host Xcode by
+  `bazel run //tools:package_sdks` (written to `tools/ibtool_devices.json`
+  and embedded in the packaged SDKs); the tool reads it through
+  `--xapple-device-table`.
 - No `momc`/`metal`/`coremlc`, no `xcstringstool`.
 - Xcode-only tools are still dispatched through `xctoolrunner`: `momc`/`mapc`,
   `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,

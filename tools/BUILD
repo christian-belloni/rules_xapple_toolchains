@@ -1,10 +1,26 @@
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+# Packages the iOS/macOS SDK archives and records the ibtool device table.
+# Mac-only (drives xcrun):
+#   bazel run //tools:package_sdks -- --device-table "$PWD/tools/ibtool_devices.json"
+sh_binary(
+    name = "package_sdks",
+    srcs = ["package_sdks.sh"],
+    data = [
+        "ibtool_device_table.sh",
+        "make_macos_sdk_tarball.sh",
+        "//tools/crates/xctoolrunner:xctoolrunner",
+    ],
+    tags = ["manual"],
+)
 
 # Cargo workspace files consumed by rules_rs' `crate.from_cargo`.
 exports_files([
     "Cargo.lock",
     "Cargo.toml",
+    "ibtool_devices.json",
 ])
 
 py_library(

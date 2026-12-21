@@ -52,6 +52,33 @@ fn dump_nib(path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Prints "width height" of the first view bounds in a compiled nib. Used by
+/// the SDK packaging to record the storyboard canvas size per device.
+fn canvas_size(path: &str) -> Result<(), String> {
+    let bytes = std::fs::read(path).map_err(|err| format!("{path}: {err}"))?;
+    let archive =
+        xapple_core::nib::NibArchive::parse(&bytes).map_err(|err| format!("{path}: {err}"))?;
+    for object in &archive.objects {
+        for value in &archive.values
+            [object.value_start as usize..(object.value_start + object.value_count) as usize]
+        {
+            if archive.keys[value.key as usize] != "UIBounds" {
+                continue;
+            }
+            if let xapple_core::nib::CoderValueKind::Data(data) = &value.value {
+                if data.len() == 33 && data[0] == 7 {
+                    // The payload is (origin x, origin y, width, height).
+                    let width = f64::from_le_bytes(data[17..25].try_into().unwrap());
+                    let height = f64::from_le_bytes(data[25..33].try_into().unwrap());
+                    println!("{width} {height}");
+                    return Ok(());
+                }
+            }
+        }
+    }
+    Err(format!("{path}: no view bounds found"))
+}
+
 fn dump_nib_graph(path: &str) -> Result<(), String> {
     let bytes = std::fs::read(path).map_err(|err| format!("{path}: {err}"))?;
     let archive =
@@ -352,6 +379,20 @@ fn main() -> ExitCode {
         };
         let minimal_header = args.iter().any(|arg| arg == "--xapple-minimal-header");
         return match rewrite_car(input, output, minimal_header) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("xctoolrunner: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    if let Some(position) = args.iter().position(|arg| arg == "--xapple-canvas-size") {
+        let Some(path) = args.get(position + 1) else {
+            eprintln!("xctoolrunner: --xapple-canvas-size requires a path");
+            return ExitCode::FAILURE;
+        };
+        return match canvas_size(path) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("xctoolrunner: {err}");

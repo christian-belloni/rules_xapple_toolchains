@@ -18,10 +18,12 @@ set -euo pipefail
 
 platform="macosx"
 output=""
+device_table=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --platform) platform="$2"; shift ;;
     --output) output="$2"; shift ;;
+    --device-table) device_table="$2"; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -50,7 +52,7 @@ echo "Packaging $sdk_dir" >&2
 developer_dir="${DEVELOPER_DIR:-$(xcode-select -p)}"
 toolchain_swift_dir="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$platform"
 staging_dir=""
-if [[ -d "$toolchain_swift_dir" ]]; then
+if [[ -d "$toolchain_swift_dir" || -n "$device_table" ]]; then
   staging_dir=$(mktemp -d "${TMPDIR:-/tmp}/sdk-staging.XXXXXX")
   trap 'rm -rf "$staging_dir"' EXIT
   # Hardlink the SDK tree; only the merged files take real space.
@@ -58,6 +60,8 @@ if [[ -d "$toolchain_swift_dir" ]]; then
     rm -rf "$staging_dir/$sdk_name"
     cp -a "$sdk_dir" "$staging_dir/$sdk_name"
   fi
+fi
+if [[ -d "$toolchain_swift_dir" ]]; then
   mkdir -p "$staging_dir/$sdk_name/usr/lib/swift"
   shopt -s nullglob
   toolchain_swift_files=(
@@ -68,6 +72,14 @@ if [[ -d "$toolchain_swift_dir" ]]; then
   shopt -u nullglob
   echo "Merging ${#toolchain_swift_files[@]} Swift toolchain file(s) from $toolchain_swift_dir" >&2
   cp -a "${toolchain_swift_files[@]}" "$staging_dir/$sdk_name/usr/lib/swift/"
+fi
+if [[ -n "$device_table" ]]; then
+  # Canvas sizes for the ibtool storyboard compiler, consumed by the
+  # xctoolrunner toolchain via --xapple-device-table.
+  mkdir -p "$staging_dir/$sdk_name/usr/share/xapple"
+  cp -a "$device_table" "$staging_dir/$sdk_name/usr/share/xapple/ibtool_devices.json"
+fi
+if [[ -n "$staging_dir" ]]; then
   parent_dir="$staging_dir"
 fi
 

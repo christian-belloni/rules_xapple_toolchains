@@ -24,6 +24,7 @@ use xapple_core::nib::{ClassName, CoderValue, CoderValueKind, NibArchive, Object
 
 #[derive(Debug, Default)]
 pub struct Options {
+    pub device_table: Option<String>,
     pub minimum_deployment_target: Option<String>,
     pub target_devices: Vec<String>,
     pub module: Option<String>,
@@ -60,6 +61,9 @@ pub fn parse_args(args: &[String]) -> Result<(Mode, Options, Vec<String>), Strin
             }
             "--compile" => {
                 mode = Some(Mode::Compile(flag_value(args, &mut index)?));
+            }
+            "--xapple-device-table" => {
+                options.device_table = Some(flag_value(args, &mut index)?);
             }
             "--minimum-deployment-target" | "--minimum-deployment-os-version" => {
                 options.minimum_deployment_target = Some(flag_value(args, &mut index)?);
@@ -114,8 +118,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
             if inputs.is_empty() {
                 return Err("--compilation-directory requires an input storyboard".to_string());
             }
+            let devices = match &options.device_table {
+                Some(path) => DeviceTable::from_json(
+                    &std::fs::read(path).map_err(|err| format!("{path}: {err}"))?,
+                )?,
+                None => DeviceTable::default(),
+            };
             for input in &inputs {
-                compile_storyboard(input, &dir, &options)?;
+                compile_storyboard(input, &dir, &options, &devices)?;
             }
             Ok(())
         }
@@ -438,31 +448,78 @@ struct LoweredView {
     subviews: Vec<usize>,
 }
 
-/// The canvas size ibtool lays the storyboard out on, from the `<device>` id
-/// and orientation. Unknown ids use Xcode's fallback canvas.
-fn device_screen_size(document: Node) -> Result<(f64, f64), String> {
-    let device = document
-        .descendants()
-        .find(|node| node.has_tag_name("device"));
-    let id = device.and_then(|device| device.attribute("id")).unwrap_or("");
-    let orientation = device
-        .and_then(|device| device.attribute("orientation"))
-        .unwrap_or("portrait");
-    let (width, height) = match id {
-        "retina4_7" => (375.0, 667.0),
-        "retina5_5" => (414.0, 736.0),
-        "retina5_9" => (375.0, 812.0),
-        "retina6_1" | "retina6_5" => (414.0, 896.0),
-        "retina6_7" => (430.0, 932.0),
-        "retina6_9" => (440.0, 956.0),
-        // Xcode's default canvas, also used for ids it does not know.
-        _ => (393.0, 852.0),
-    };
-    Ok(if orientation == "landscape" {
-        (height, width)
-    } else {
-        (width, height)
-    })
+/// Canvas sizes (in points, portrait) for storyboard `<device>` ids.
+///
+/// The values are what Xcode's ibtool lays a storyboard out on; the default
+/// table below is a snapshot. `//tools:package_sdks` regenerates the table from
+/// the host Xcode and writes it next to the packaged SDKs, and
+/// `--xapple-device-table` loads it.
+#[derive(Clone, Debug)]
+pub struct DeviceTable {
+    devices: BTreeMap<String, (f64, f64)>,
+    default: (f64, f64),
+}
+
+/// The canvas table generated from the host Xcode by
+/// `//tools:package_sdks` and committed as `tools/ibtool_devices.json`.
+const EMBEDDED_DEVICE_TABLE: &[u8] = include_bytes!("../../../ibtool_devices.json");
+
+impl Default for DeviceTable {
+    fn default() -> Self {
+        Self::from_json(EMBEDDED_DEVICE_TABLE)
+            .expect("tools/ibtool_devices.json is not a valid device table")
+    }
+}
+
+impl DeviceTable {
+    /// Parses the table written by `//tools:package_sdks`.
+    pub fn from_json(bytes: &[u8]) -> Result<Self, String> {
+        let value: serde_json::Value =
+            serde_json::from_slice(bytes).map_err(|err| format!("invalid device table: {err}"))?;
+        let entries = value
+            .get("devices")
+            .and_then(|devices| devices.as_object())
+            .ok_or_else(|| "device table has no devices object".to_string())?;
+        let mut devices = BTreeMap::new();
+        for (id, size) in entries {
+            let size = size
+                .as_array()
+                .filter(|size| size.len() == 2)
+                .ok_or_else(|| format!("device {id} is not a [width, height] pair"))?;
+            let width = size[0]
+                .as_f64()
+                .ok_or_else(|| format!("device {id} has a non-numeric width"))?;
+            let height = size[1]
+                .as_f64()
+                .ok_or_else(|| format!("device {id} has a non-numeric height"))?;
+            devices.insert(id.clone(), (width, height));
+        }
+        let default = value
+            .get("default")
+            .and_then(|default| default.as_array())
+            .filter(|default| default.len() == 2)
+            .and_then(|default| Some((default[0].as_f64()?, default[1].as_f64()?)))
+            .ok_or_else(|| "device table has no default canvas".to_string())?;
+        Ok(Self { devices, default })
+    }
+
+    /// The canvas size ibtool lays the storyboard out on, from the `<device>`
+    /// id and orientation. Unknown ids use Xcode's fallback canvas.
+    pub fn screen_size(&self, document: Node) -> (f64, f64) {
+        let device = document
+            .descendants()
+            .find(|node| node.has_tag_name("device"));
+        let id = device.and_then(|device| device.attribute("id")).unwrap_or("");
+        let orientation = device
+            .and_then(|device| device.attribute("orientation"))
+            .unwrap_or("portrait");
+        let (width, height) = self.devices.get(id).copied().unwrap_or(self.default);
+        if orientation == "landscape" {
+            (height, width)
+        } else {
+            (width, height)
+        }
+    }
 }
 
 /// Lowers one view (and its subview tree) into `builder`.
@@ -659,7 +716,7 @@ struct CompiledStoryboard {
     entry_point: String,
 }
 
-fn compile_storyboard_xml(xml: &str) -> Result<CompiledStoryboard, String> {
+fn compile_storyboard_xml(xml: &str, devices: &DeviceTable) -> Result<CompiledStoryboard, String> {
     let storyboard = Storyboard::parse(xml)?;
     let image_names: Vec<String> = storyboard
         .root()
@@ -687,7 +744,7 @@ fn compile_storyboard_xml(xml: &str) -> Result<CompiledStoryboard, String> {
                 .ok_or_else(|| format!("view of {vc_id} has no id"))?;
 
             let view_nib_name = format!("{vc_id}-view-{view_id}");
-            let view_nib = lower_view_nib(&view, &image_names, device_screen_size(storyboard.root())?)?;
+            let view_nib = lower_view_nib(&view, &image_names, devices.screen_size(storyboard.root()))?;
             nibs.push((format!("{view_nib_name}.nib"), view_nib));
 
             let vc_nib_name = format!("UIViewController-{vc_id}");
@@ -712,9 +769,10 @@ fn compile_storyboard(
     input: &str,
     compilation_dir: &str,
     _options: &Options,
+    devices: &DeviceTable,
 ) -> Result<(), String> {
     let xml = std::fs::read_to_string(input).map_err(|err| format!("{input}: {err}"))?;
-    let compiled = compile_storyboard_xml(&xml).map_err(|err| format!("{input}: {err}"))?;
+    let compiled = compile_storyboard_xml(&xml, devices).map_err(|err| format!("{input}: {err}"))?;
     let base = input
         .rsplit('/')
         .next()
@@ -1034,7 +1092,7 @@ mod tests {
                 continue;
             };
             let xml = std::fs::read_to_string(&storyboard).unwrap();
-            let compiled = compile_storyboard_xml(&xml).expect("compile storyboard");
+            let compiled = compile_storyboard_xml(&xml, &DeviceTable::default()).expect("compile storyboard");
             for nib in expected_nibs.flatten() {
                 let file_name = nib.file_name().to_string_lossy().into_owned();
                 if !file_name.ends_with(".nib") {
@@ -1054,6 +1112,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn embedded_device_table_is_usable() {
+        let table = DeviceTable::default();
+        assert!(table.devices.contains_key("retina6_12"), "{:?}", table.devices);
+    }
+
+    #[test]
+    fn device_table_reads_json() {
+        let table = DeviceTable::from_json(
+            br#"{"devices": {"retina6_12": [500, 600]}, "default": [7, 8]}"#,
+        )
+        .expect("table");
+        let document = Document::parse(
+            r#"<document><device id="retina6_12" orientation="landscape"/></document>"#,
+        )
+        .unwrap();
+        assert_eq!(table.screen_size(document.root_element()), (600.0, 500.0));
+        let document = Document::parse(r#"<document><device id="unknown"/></document>"#).unwrap();
+        assert_eq!(table.screen_size(document.root_element()), (7.0, 8.0));
+        assert!(DeviceTable::from_json(b"{}").is_err());
     }
 
     #[test]

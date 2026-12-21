@@ -1,0 +1,14 @@
+{
+  "comment": "Storyboard canvas sizes in points (portrait), generated from Xcode ibtool by //tools:package_sdks.",
+  "devices": {
+    "retina4_7": [375, 667],
+    "retina5_5": [414, 736],
+    "retina5_9": [375, 812],
+    "retina6_1": [414, 896],
+    "retina6_5": [414, 896],
+    "retina6_7": [430, 932],
+    "retina6_9": [440, 956],
+    "retina6_12": [393, 852]
+  },
+  "default": [393, 852]
+}

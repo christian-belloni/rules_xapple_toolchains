@@ -13,6 +13,7 @@ ios_application(
     infoplists = ["Info.plist"],
     minimum_os_version = "18.0",
     provisioning_profile = "Dummy.mobileprovision",
+    resources = ["LaunchScreen.storyboard"],
     deps = [":main"],
     visibility = ["//visibility:public"],
 )

@@ -6,6 +6,7 @@ package(default_visibility = ["//visibility:public"])
 rust_binary(
     name = "xctoolrunner",
     srcs = glob(["src/**/*.rs"]),
+    compile_data = ["//tools:ibtool_devices.json"],
     edition = "2024",
     deps = all_crate_deps(normal = True),
 )
