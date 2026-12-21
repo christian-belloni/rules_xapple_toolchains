@@ -24,24 +24,41 @@ hermetic-llvm's default Apple CDN download.
 
 ## Setup
 
+Add the module. It is not published on the Bazel Central Registry yet, so point
+Bazel at a release archive or a checkout:
+
 ```starlark
 # MODULE.bazel
-bazel_dep(name = "rules_xapple_toolchains", version = "0.1.0")
+bazel_dep(name = "rules_xapple_toolchains", version = "0.0.10")
 
-register_toolchains(
-    "@rules_xapple_toolchains//toolchains:mac_tools_linux",
-    "@rules_xapple_toolchains//toolchains:linux_test_toolchain",
+archive_override(
+    module_name = "rules_xapple_toolchains",
+    urls = ["https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/v0.0.10/rules_xapple_toolchains-0.0.10.tar.gz"],
+    integrity = "sha256-...",
 )
+# or, for a local checkout:
+# local_path_override(module_name = "rules_xapple_toolchains", path = "/path/to/rules_xapple_toolchains")
 ```
+
+Bazel only honors version overrides from the root module, so the Apple patches
+have to be declared by your workspace. Copy `overrides.MODULE.bazel` from the
+module into your workspace and include it (or paste the blocks directly):
+
+```starlark
+include("//:overrides.MODULE.bazel")
+```
+
+The toolchains themselves are registered by the module; no
+`register_toolchains` calls are needed.
+
+Copy `bazelrc.fragment` into your workspace and import it:
 
 ```text
 # .bazelrc
-build:macos --platforms=//platforms:macos_arm64
-build:macos --apple_platform_type=macos
-build:macos --macos_cpus=arm64
-build:macos --@apple_support//platforms:macos_arm64_platform=//platforms:macos_arm64
-build:macos --@rules_apple//apple/build_settings:use_tree_artifacts_outputs=True
+try-import %workspace%/bazelrc.fragment
 ```
+
+Then define Apple targets as usual:
 
 ```starlark
 # BUILD
@@ -64,6 +81,9 @@ Build:
 ```sh
 bazel build --config=macos //examples/macos_app:HelloApp
 ```
+
+iOS device builds additionally need an iPhoneOS SDK archive, see
+[The SDK tarball](#the-sdk-tarball-the-only-mac-only-step).
 
 ## The SDK tarball (the only Mac-only step)
 

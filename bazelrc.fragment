@@ -1,0 +1,37 @@
+# rules_xapple_toolchains configuration fragment.
+#
+# Copy this file into your workspace and add to your .bazelrc:
+#
+#   try-import %workspace%/bazelrc.fragment
+#
+# The `macos`/`ios` configs cross-compile Apple targets from a non-Apple
+# host; the `remote` config assumes a Linux execution platform.
+
+# macOS targets -------------------------------------------------------------
+build:macos --platforms=@rules_xapple_toolchains//platforms:macos_arm64
+build:macos --apple_platform_type=macos
+build:macos --macos_cpus=arm64
+# rules_apple's transition rewrites --platforms to apple_support's darwin
+# platform; point that at ours, which also carries hermetic-llvm's target
+# constraints so its cc toolchain is selected.
+build:macos --@apple_support//platforms:macos_arm64_platform=@rules_xapple_toolchains//platforms:macos_arm64
+
+# iOS device targets --------------------------------------------------------
+build:ios --platforms=@rules_xapple_toolchains//platforms:ios_arm64
+build:ios --apple_platform_type=ios
+build:ios --ios_multi_cpus=arm64
+build:ios --@apple_support//platforms:ios_arm64_platform=@rules_xapple_toolchains//platforms:ios_arm64
+
+# Remote execution on a Linux worker ----------------------------------------
+# The executor address and the exec properties depend on the deployment.
+build:remote --extra_execution_platforms=@llvm//platforms:linux_aarch64
+build:remote --spawn_strategy=remote
+build:remote --genrule_strategy=remote
+build:remote --remote_local_fallback=false
+# build:remote --remote_executor=grpc://127.0.0.1:8980
+# build:remote --remote_cache=grpc://127.0.0.1:8980
+
+# Minimal worker runtimes ---------------------------------------------------
+# rules_python's launcher starts with `#!/usr/bin/env python3`; minimal
+# runtimes may have no `env` dispatch, so use the bash bootstrap instead.
+build:minimal-runtime --@rules_python//python/config_settings:bootstrap_impl=script

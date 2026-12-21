@@ -22,13 +22,9 @@ build:macos --macos_cpus=arm64
 # platform; point that at our platform, which also carries hermetic-llvm's
 # target constraints so its cc toolchain is selected.
 build:macos --@apple_support//platforms:macos_arm64_platform=//platforms:macos_arm64
-# Bundle through the single tree-artifact bundler; the shell based
-# process-and-sign path needs zip/unzip/coreutils that actiond's runtime lacks.
-build:macos --@rules_apple//apple/build_settings:use_tree_artifacts_outputs=True
 
 # Cross-compilation to iOS device targets.
 build:ios --platforms=//platforms:ios_arm64
 build:ios --apple_platform_type=ios
 build:ios --ios_multi_cpus=arm64
 build:ios --@apple_support//platforms:ios_arm64_platform=//platforms:ios_arm64
-build:ios --@rules_apple//apple/build_settings:use_tree_artifacts_outputs=True

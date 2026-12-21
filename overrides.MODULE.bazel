@@ -1,0 +1,56 @@
+# Version overrides for consuming rules_xapple_toolchains.
+#
+# Bazel only honors version overrides from the root module, so a consuming
+# workspace has to declare these itself. Either paste the blocks below into
+# your MODULE.bazel, or copy this file into your workspace and add:
+#
+#   include("//:overrides.MODULE.bazel")
+#
+# The labels resolve through the `rules_xapple_toolchains` repo name from the
+# matching bazel_dep(...); rename it there and here if you use repo_name.
+
+single_version_override(
+    module_name = "llvm",
+    patch_strip = 1,
+    patches = [
+        "@rules_xapple_toolchains//patches/llvm:0001-resource-directory-placeholder.patch",
+        "@rules_xapple_toolchains//patches/llvm:0002-ios-device-support.patch",
+    ],
+)
+
+single_version_override(
+    module_name = "apple_support",
+    patch_strip = 1,
+    patches = ["@rules_xapple_toolchains//patches/apple_support:0001-drop-requires-darwin.patch"],
+)
+
+single_version_override(
+    module_name = "rules_apple",
+    patch_strip = 1,
+    patches = [
+        "@rules_xapple_toolchains//patches/rules_apple:0001-linux-execution.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0002-linux-cc-toolchain-forwarder.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0003-plisttool-without-plutil.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0004-cpp-link-for-objc-executable.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0005-bundletool-writable-tree.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0007-remote-unsigned-bundling.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0008-llvm-strip.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0009-ibtool-device-table.patch",
+        "@rules_xapple_toolchains//patches/rules_apple:0010-tree-artifacts-default.patch",
+    ],
+)
+
+single_version_override(
+    module_name = "rules_python",
+    patch_strip = 1,
+    patches = ["@rules_xapple_toolchains//patches/rules_python:0001-no-env-interpreter.patch"],
+)
+
+single_version_override(
+    module_name = "rules_swift",
+    patch_strip = 1,
+    patches = [
+        "@rules_xapple_toolchains//patches/rules_swift:0001-darwin-support.patch",
+        "@rules_xapple_toolchains//patches/rules_swift:0002-macro-expansion-keep-file.patch",
+    ],
+)

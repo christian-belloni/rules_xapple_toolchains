@@ -65,7 +65,9 @@ iOS mobile apps, Swift) on a Linux executor.
   The macOS Swift stdlib comes from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the
   host Xcode when running on macOS.
 - `.bazelrc`: `--config=actiond` (remote exec) and `--config=macos` /
-  `--config=ios` (target platforms).
+  `--config=ios` (target platforms). `bazelrc.fragment` is the copy-paste
+  version for consumers, `overrides.MODULE.bazel` the root-module overrides
+  they must include.
 - Dependency versions track BCR latest (`platforms` 1.1.0, `apple_support`
   2.14.0, `bazel_skylib` 1.9.2, `rules_cc` 0.2.31, `rules_shell` 0.10.0,
   `rules_swift` 4.5.0, `rules_apple` 5.5.0, `rules_python` 2.5.2, `llvm`
@@ -94,7 +96,8 @@ iOS mobile apps, Swift) on a Linux executor.
   unchanged binaries are reused from the previous release.
 - `MODULE.bazel` references a tools version through
   `prebuilt.tool(name = "xapple_tools", version = ...)`.
-- Bump both `module(version=...)` and the prebuilt version for a release.
+- Bump `module(version=...)`, the prebuilt version and its `sha256s` entries
+  (from the release assets) together; a stale hash fails the download.
 
 ## Swift cross-compilation spike
 
@@ -145,8 +148,9 @@ Known issues / constraints:
   back-deployment) needs `DEVELOPER_DIR` and the runtime dylibs, which the
   SDK archive does not provide. The examples use `minimum_os_version =
   "26.0"` so rules_apple skips it.
-- Darwin deployment targets come from `minimum_os_version` on the
-  `swift_toolchain` (18.0 iOS, 14.0 macOS).
+- Darwin deployment targets follow `--ios_minimum_os` / `--macos_minimum_os`
+  when set, else `minimum_os_version` on the `swift_toolchain` (18.0 iOS,
+  14.0 macOS).
 - `bazel test //tools/... --config=actiond` currently fails in the
   worker runtime with `rustc: libgcc_s.so.1: cannot open shared object file`;
   run the tests locally instead.
