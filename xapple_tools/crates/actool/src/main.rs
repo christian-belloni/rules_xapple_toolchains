@@ -8,6 +8,7 @@
 
 mod car_header;
 mod catalog;
+mod ibtool;
 mod icns;
 mod image;
 mod pack;
@@ -48,6 +49,14 @@ fn dump_nib(path: &str) -> Result<(), String> {
     let archive =
         xapple_core::nib::NibArchive::parse(&bytes).map_err(|err| format!("{path}: {err}"))?;
     print!("{}", archive.canonical_dump());
+    Ok(())
+}
+
+fn dump_nib_graph(path: &str) -> Result<(), String> {
+    let bytes = std::fs::read(path).map_err(|err| format!("{path}: {err}"))?;
+    let archive =
+        xapple_core::nib::NibArchive::parse(&bytes).map_err(|err| format!("{path}: {err}"))?;
+    print!("{}", archive.canonical_graph_dump());
     Ok(())
 }
 
@@ -270,14 +279,24 @@ fn parse_compile_args(args: &[String]) -> Result<CompileArgs, String> {
     })
 }
 
-/// Adapts the argv rules_apple passes to `xctoolrunner` to actool's own CLI:
-/// drops the `actool` subcommand and resolves `[ABSOLUTE]` path prefixes.
-fn normalize_tool_args(mut args: Vec<String>) -> Result<Vec<String>, String> {
+/// Adapts the argv rules_apple passes to `xctoolrunner` to the tool's own
+/// CLI: selects the tool, drops its subcommand and resolves `[ABSOLUTE]`
+/// path prefixes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Tool {
+    Actool,
+    Ibtool,
+}
+
+fn normalize_tool_args(mut args: Vec<String>) -> Result<(Tool, Vec<String>), String> {
+    let mut tool = Tool::Actool;
     if let Some(first) = args.first().cloned() {
         if !first.starts_with('-') {
-            if first != "actool" {
-                return Err(format!("{first} is not available on this platform yet"));
-            }
+            tool = match first.as_str() {
+                "actool" => Tool::Actool,
+                "ibtool" => Tool::Ibtool,
+                other => return Err(format!("{other} is not available on this platform yet")),
+            };
             args.remove(0);
             for arg in &mut args {
                 if let Some(path) = arg.strip_prefix("[ABSOLUTE]") {
@@ -288,19 +307,29 @@ fn normalize_tool_args(mut args: Vec<String>) -> Result<Vec<String>, String> {
             }
         }
     }
-    Ok(args)
+    Ok((tool, args))
 }
 
 fn main() -> ExitCode {
     // rules_apple drives Xcode tools through `xctoolrunner <tool> <args...>`.
-    // When we are installed as that runner, accept the actool subcommand.
-    let args = match normalize_tool_args(std::env::args().skip(1).collect()) {
-        Ok(args) => args,
+    // When we are installed as that runner, accept the tool subcommand.
+    let (tool, args) = match normalize_tool_args(std::env::args().skip(1).collect()) {
+        Ok(normalized) => normalized,
         Err(err) => {
             eprintln!("actool: {err}");
             return ExitCode::FAILURE;
         }
     };
+
+    if tool == Tool::Ibtool {
+        return match ibtool::run(&args) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("ibtool: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
 
     if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-car") {
         let Some(path) = args.get(position + 1) else {
@@ -323,6 +352,20 @@ fn main() -> ExitCode {
         };
         let minimal_header = args.iter().any(|arg| arg == "--xapple-minimal-header");
         return match rewrite_car(input, output, minimal_header) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("actool: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-nib-graph") {
+        let Some(path) = args.get(position + 1) else {
+            eprintln!("actool: --xapple-dump-nib-graph requires a path");
+            return ExitCode::FAILURE;
+        };
+        return match dump_nib_graph(path) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("actool: {err}");
@@ -424,20 +467,31 @@ mod tests {
             "--compile".to_string(),
             "[ABSOLUTE]bazel-out/some/where".to_string(),
         ];
-        let normalized = normalize_tool_args(args).expect("normalize");
+        let (tool, normalized) = normalize_tool_args(args).expect("normalize");
+        assert_eq!(tool, Tool::Actool);
         assert_eq!(normalized[0], "--compile");
         assert_eq!(normalized[1], "bazel-out/some/where");
     }
 
     #[test]
+    fn selects_the_ibtool_subcommand() {
+        let args = vec!["ibtool".to_string(), "--compile".to_string()];
+        let (tool, normalized) = normalize_tool_args(args).expect("normalize");
+        assert_eq!(tool, Tool::Ibtool);
+        assert_eq!(normalized, vec!["--compile"]);
+    }
+
+    #[test]
     fn rejects_unimplemented_tools() {
-        let err = normalize_tool_args(vec!["ibtool".to_string()]).unwrap_err();
-        assert!(err.contains("ibtool"), "{err}");
+        let err = normalize_tool_args(vec!["momc".to_string()]).unwrap_err();
+        assert!(err.contains("momc"), "{err}");
     }
 
     #[test]
     fn leaves_standalone_invocations_alone() {
         let args = vec!["--compile".to_string(), "out".to_string()];
-        assert_eq!(normalize_tool_args(args.clone()).unwrap(), args);
+        let (tool, normalized) = normalize_tool_args(args.clone()).expect("normalize");
+        assert_eq!(tool, Tool::Actool);
+        assert_eq!(normalized, args);
     }
 }

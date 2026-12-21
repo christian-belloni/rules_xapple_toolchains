@@ -11,5 +11,6 @@ path = "src/main.rs"
 [dependencies]
 lzfse_rust = "0.2"
 png = "0.18"
+roxmltree = "0.20"
 serde_json = "1"
 xapple-core.workspace = true

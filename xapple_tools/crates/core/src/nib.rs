@@ -332,8 +332,7 @@ impl NibArchive {
     }
 
     /// Human-readable dump used for parity comparisons with `ibtool`.
-    pub fn canonical_dump(&self) -> String {
-        let mut out = String::new();
+    pub fn canonical_dump(&self) -> String {        let mut out = String::new();
         let _ = writeln!(out, "NIBArchive coder-version {}", self.coder_version);
         let _ = writeln!(out, "CLASSES");
         for (index, class) in self.classes.iter().enumerate() {
@@ -367,6 +366,75 @@ impl NibArchive {
                         let _ = writeln!(out, "    {key} = {other:?}");
                     }
                 }
+            }
+        }
+        out
+    }
+
+    /// Order-independent dump: walks the object graph from the archive root,
+    /// printing each object's class and properties sorted by key name, with
+    /// references as stable visit ids. Two archives with the same object graph
+    /// dump identically even if their tables are ordered differently.
+    pub fn canonical_graph_dump(&self) -> String {
+        let mut out = String::new();
+        let mut visit: Vec<Option<usize>> = vec![None; self.objects.len()];
+        let mut queue = std::collections::VecDeque::new();
+        let mut next = 0;
+        let assign = |target: usize, visit: &mut Vec<Option<usize>>, queue: &mut std::collections::VecDeque<usize>, next: &mut usize| {
+            if visit[target].is_none() {
+                visit[target] = Some(*next);
+                *next += 1;
+                queue.push_back(target);
+            }
+            visit[target].unwrap()
+        };
+        if !self.objects.is_empty() {
+            visit[0] = Some(0);
+            next = 1;
+            queue.push_back(0);
+        }
+        while let Some(object_index) = queue.pop_front() {
+            let id = visit[object_index].unwrap();
+            let object = &self.objects[object_index];
+            let class = &self.classes[object.class as usize];
+            let fallbacks: Vec<&str> = class
+                .extras
+                .iter()
+                .map(|extra| self.classes[*extra as usize].name.as_str())
+                .collect();
+            let _ = writeln!(
+                out,
+                "#{id} {}{}",
+                class.name,
+                if fallbacks.is_empty() {
+                    String::new()
+                } else {
+                    format!(" fallbacks={fallbacks:?}")
+                },
+            );
+            let mut properties = Vec::new();
+            for value in &self.values[object.value_start as usize
+                ..(object.value_start + object.value_count) as usize]
+            {
+                let key = &self.keys[value.key as usize];
+                let rendered = match &value.value {
+                    CoderValueKind::ObjectRef(target) => {
+                        let target_id = assign(
+                            *target as usize,
+                            &mut visit,
+                            &mut queue,
+                            &mut next,
+                        );
+                        format!("#{target_id}")
+                    }
+                    CoderValueKind::Data(data) => format!("data {}", hex(data)),
+                    other => format!("{other:?}"),
+                };
+                properties.push((key.clone(), rendered));
+            }
+            properties.sort();
+            for (key, rendered) in properties {
+                let _ = writeln!(out, "  {key} = {rendered}");
             }
         }
         out
