@@ -160,13 +160,17 @@ Next steps:
 
 ## Known gaps
 
-- No `ibtool` (LaunchScreen.storyboard), no `momc`/`metal`/`coremlc`,
-  no `xcstringstool`.
-- Xcode-only tools are still dispatched through `xctoolrunner`: `ibtool`,
-  `momc`/`mapc`, `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`,
-  `pngcrush`, `docc`, `alticonstool`, `dossier_codesigningtool`,
-  `main_thread_checker_tool`, `app_intents_nl_training_tool`, `clangrttool`,
-  `swift_stdlib_tool`.
+- `ibtool` covers the LaunchScreen shape (UIView/UIImageView trees, colors,
+  layout guides, proxies, class swapper, outlet connections, `.storyboardc`
+  and `Info.plist`) with object-graph parity against Xcode recorded by
+  `tools/record_ibtool_expected.sh`. Other UIKit elements fail loudly.
+  Known gap: ibtool derives `UIBounds`/`UICenter` from the device canvas for
+  non-fullscreen frames, which is not reproduced.
+- No `momc`/`metal`/`coremlc`, no `xcstringstool`.
+- Xcode-only tools are still dispatched through `xctoolrunner`: `momc`/`mapc`,
+  `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,
+  `docc`, `alticonstool`, `dossier_codesigningtool`, `main_thread_checker_tool`,
+  `app_intents_nl_training_tool`, `clangrttool`, `swift_stdlib_tool`.
 - Binary utilities: `strip` now runs the hermetic `llvm-strip`
   (`patches/rules_apple/0008-llvm-strip.patch`). Multi-arch dSYM merging still
   calls the Xcode `lipo`; wiring `llvm-lipo` means threading a tool through
