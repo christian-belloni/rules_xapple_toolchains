@@ -9,6 +9,18 @@ on:
         description: Existing tag to release
         required: true
         type: string
+      skip_tests:
+        description: Skip the test job
+        type: boolean
+        default: false
+      skip_binaries:
+        description: Skip building and attaching binaries
+        type: boolean
+        default: false
+      force_binaries:
+        description: Rebuild the binaries even if nothing changed
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -40,6 +52,10 @@ jobs:
             changed=true
           else
             changed=$(python3 ci/binaries_changed.py xctoolrunner "$previous" "$tag")
+            if [ "${{ inputs.force_binaries }}" = "true" ]; then
+              echo "binaries forced by dispatch input"
+              changed=true
+            fi
             # A binary that was never published cannot be reused. Require every
             # triple the prebuilt tool consumes (see SUPPORTED_TRIPLES in
             # tools/prebuilt_tools.bzl): a cancelled or partial release may have
@@ -61,10 +77,29 @@ jobs:
           echo "xctoolrunner=$changed" >> "$GITHUB_OUTPUT"
           echo "xctoolrunner: $changed"
 
+  tests:
+    name: Tests
+    if: ${{ !inputs.skip_tests }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag_name || github.ref_name }}
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          disk-cache: rules_xapple_toolchains-${{ runner.os }}
+          external-cache: true
+          repository-cache: true
+      - name: Test
+        run: bazel test //ci/... //tools/... //tests/...
+
   release:
     name: Publish source archive
     needs:
       - patched_modules
+      - tests
+    if: ${{ !cancelled() && needs.patched_modules.result == 'success' && (needs.tests.result == 'success' || needs.tests.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -136,7 +171,7 @@ jobs:
     needs:
       - release
       - detect_changes
-    if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' }}
+    if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' && !inputs.skip_binaries }}
     continue-on-error: true
     strategy:
       fail-fast: false
@@ -170,27 +205,13 @@ jobs:
           disk-cache: rules_xapple_toolchains-${{ runner.os }}
           external-cache: true
           repository-cache: true
-      - name: Build
-        run: bazel build -c opt //tools/crates/xctoolrunner:xctoolrunner ${{ matrix.platform }}
-      - name: Package
-        shell: bash
-        run: |
-          tag="${{ inputs.tag_name || github.ref_name }}"
-          version="${tag#v}"
-          # The windows binaries carry an .exe suffix; key on the triple, not
-          # the runner OS (the windows cross-compile runs on a linux runner).
-          binary=xctoolrunner
-          case "${{ matrix.triple }}" in
-            *windows*) binary=xctoolrunner.exe ;;
-          esac
-          mkdir -p dist
-          cp "bazel-bin/tools/crates/xctoolrunner/$binary" "dist/$binary"
-          files=("$binary")
-          if [ -f LICENSE ]; then
-            cp LICENSE dist/
-            files+=(LICENSE)
-          fi
-          tar -C dist -czf "dist/xctoolrunner-${version}-${{ matrix.triple }}.tar.gz" "${files[@]}"
+      - name: Build and package
+        run: >-
+          python3 ci/build_binaries.py
+          --triple "${{ matrix.triple }}"
+          --platform="${{ matrix.platform }}"
+          --tag "${{ inputs.tag_name || github.ref_name }}"
+          --dist dist
       - uses: actions/upload-artifact@v7
         with:
           name: xctoolrunner-${{ matrix.triple }}
@@ -243,7 +264,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
-        if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' }}
+        if: ${{ needs.detect_changes.outputs.xctoolrunner == 'true' && !inputs.skip_binaries }}
         with:
           merge-multiple: true
           path: dist
@@ -275,3 +296,25 @@ jobs:
           files: dist/*.tar.gz
           overwrite_files: true
           tag_name: ${{ inputs.tag_name || github.ref_name }}
+      - name: Verify every binary was attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="${{ inputs.tag_name || github.ref_name }}"
+          version="${tag#v}"
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          missing=()
+          for triple in \
+            aarch64-apple-darwin \
+            x86_64-apple-darwin \
+            aarch64-unknown-linux-musl \
+            x86_64-unknown-linux-musl; do
+            if ! grep -q "^xctoolrunner-${version}-${triple}\.tar\.gz$" <<< "$assets"; then
+              missing+=("xctoolrunner-${version}-${triple}.tar.gz")
+            fi
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::missing release binaries: ${missing[*]}"
+            exit 1
+          fi

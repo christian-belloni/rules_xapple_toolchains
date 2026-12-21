@@ -117,6 +117,13 @@ Release checklist:
    entries (from the release assets) together; a stale hash fails the
    download.
 6. Tag `v<version>` and push the tag.
+7. Seed the prebuilt archives for a new version before any build at it can
+   work: cancel the tag-triggered run, dispatch the release with
+   `skip_tests` + `skip_binaries` (creates the release and source archive),
+   then copy the previous release's `xctoolrunner-*` assets with the version
+   renamed (or attach locally built ones), and only then let binaries run.
+   `force_binaries` rebuilds even when the change detection says nothing
+   changed.
 
 - Tag `v*` triggers `.github/workflows/release.yaml`.
 - `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
