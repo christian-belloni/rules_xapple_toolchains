@@ -42,7 +42,7 @@ def _stage_from_sdk(rctx, sdk, platform_dir):
     """Links the Swift standard library of an SDK repository into place."""
     if sdk == None:
         return False
-    sdk_swift = rctx.path(sdk).get_child("usr").get_child("lib").get_child("swift")
+    sdk_swift = rctx.path(sdk)
     if not sdk_swift.exists:
         return False
     rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
@@ -115,7 +115,7 @@ def _swift_toolchain_repo_impl(rctx):
         # "iphoneos". Expose both names.
         rctx.symlink("iphoneos", "usr/lib/swift/ios")
 
-    if _stage_from_sdk(rctx, rctx.attr.macos_sdk, "macosx"):
+    if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx"):
         # The SDK does not ship the toolchain-only resources (legacy layouts,
         # back-deployment libraries); merge them from the host when there is
         # one.
@@ -127,8 +127,9 @@ swift_toolchain_repo = repository_rule(
     implementation = _swift_toolchain_repo_impl,
     attrs = {
         "build_file": attr.label(allow_single_file = True, mandatory = True),
-        "macos_sdk": attr.label(
-            doc = "The macOS SDK repository to stage the Swift stdlib from.",
+        "macos_swift_stdlib": attr.label(
+            doc = "The Swift standard library directory of the macOS SDK " +
+                  "repository (e.g. @macos_sdk//sysroot:usr/lib/swift).",
         ),
         "sha256": attr.string(mandatory = True),
         "strip_prefix": attr.string(mandatory = True),
