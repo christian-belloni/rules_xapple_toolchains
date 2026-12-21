@@ -6,6 +6,11 @@ upload the same way it configures everything else:
     build --//tools:s3_bucket=s3://my-bucket/sdks
     build --//tools:s3_endpoint=https://s3.example.com
     build --//tools:aws_profile=deploy
+    build --//tools:ca_bundle=/path/to/ca.pem
+
+`ca_bundle` is the PEM trust store for the AWS CLI (`AWS_CA_BUNDLE`): the
+hermetic CLI uses its bundled CA store, not the macOS keychain, so a
+corporate CA trusted by the OS has to be provided explicitly.
 """
 
 load("@bazel_skylib//lib:shell.bzl", "shell")
@@ -17,6 +22,7 @@ def _sdk_config_impl(ctx):
         ("S3_BUCKET", ctx.attr.bucket),
         ("S3_ENDPOINT", ctx.attr.endpoint),
         ("AWS_PROFILE", ctx.attr.profile),
+        ("AWS_CA_BUNDLE", ctx.attr.ca_bundle),
     ]:
         value = setting[BuildSettingInfo].value
         if value:
@@ -29,6 +35,7 @@ sdk_config = rule(
     implementation = _sdk_config_impl,
     attrs = {
         "bucket": attr.label(mandatory = True),
+        "ca_bundle": attr.label(mandatory = True),
         "endpoint": attr.label(mandatory = True),
         "profile": attr.label(mandatory = True),
     },

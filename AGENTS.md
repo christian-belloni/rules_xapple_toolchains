@@ -110,7 +110,7 @@ Open work:
   `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode is used.
 - `.bazelrc`: `--config=actiond` (remote exec), `--config=macos` /
   `--config=ios` (target platforms). SDK upload settings come from
-  `//tools:s3_bucket`, `s3_endpoint` and `aws_profile` flags.
+  `//tools:s3_bucket`, `s3_endpoint`, `aws_profile` and `ca_bundle` flags.
 - Repository cache caveat: it does not key on the contents of directory
   artifacts. After SDK repositories change content (new SDK archive, changed
   include list), drop the dependent repos - or the whole `external/` entry -
@@ -276,7 +276,8 @@ Constraints:
 - The macOS SDK repository from hermetic-llvm is shared by the cc and Swift
   toolchains (`@macos_sdk//sysroot:usr/lib/swift`).
 - `//tools:sdk_upload` uses rules_aws' hermetic AWS CLI and reads
-  `//tools:s3_bucket`, `s3_endpoint`, `aws_profile` flags.
+  `//tools:s3_bucket`, `s3_endpoint`, `aws_profile`, `ca_bundle` flags. The
+  hermetic CLI uses its bundled CA store, not the macOS keychain.
 - Releases attach patched module archives and `overrides-archive.MODULE.bazel`
   for consumers (`rules_apple`, `rules_swift`, `apple_support`,
   `rules_python`, `llvm`).

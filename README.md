@@ -196,7 +196,14 @@ The upload reads its defaults from Bazel flags, so `.bazelrc` can configure it:
 build --//tools:s3_bucket=s3://my-bucket/sdks
 build --//tools:s3_endpoint=https://s3.example.com   # S3-compatible stores
 build --//tools:aws_profile=deploy
+build --//tools:ca_bundle=/path/to/ca.pem            # extra CA roots
 ```
+
+The hermetic AWS CLI ships its own CA store and does not read the macOS
+keychain. If the endpoint's certificate is trusted by the system (Chrome
+accepts it) but the upload fails with a TLS verification error, export the
+keychain roots to a PEM file (or use your corporate CA) and point
+`ca_bundle`/`AWS_CA_BUNDLE` at it.
 
 Command-line flags to `sdk_upload` still override them, and the AWS CLI reads
 the credentials for the profile from `~/.aws` or the environment - Bazel's own

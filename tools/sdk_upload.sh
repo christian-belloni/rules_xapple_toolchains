@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # Defaults from the Bazel build settings (//tools:s3_bucket, s3_endpoint,
-# aws_profile); command line flags below override them.
+# aws_profile, ca_bundle); command line flags below override them.
 find_runfile() {
   local path="$1" root candidate
   for root in "${RUNFILES_DIR:-}" "$0.runfiles"; do
@@ -35,6 +35,11 @@ if [[ -n "$config" ]]; then
 fi
 if [[ -n "${AWS_PROFILE:-}" ]]; then
   export AWS_PROFILE
+fi
+# The hermetic AWS CLI does not read the macOS keychain; a PEM trust store has
+# to be passed explicitly for endpoints whose CA is only trusted by the OS.
+if [[ -n "${AWS_CA_BUNDLE:-}" ]]; then
+  export AWS_CA_BUNDLE
 fi
 
 bucket="${S3_BUCKET:-}"

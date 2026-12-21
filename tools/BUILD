@@ -21,9 +21,17 @@ string_flag(
     build_setting_default = "",
 )
 
+# The hermetic AWS CLI uses its bundled CA store, not the macOS keychain:
+# point this at a PEM bundle when the endpoint's CA is only trusted by the OS.
+string_flag(
+    name = "ca_bundle",
+    build_setting_default = "",
+)
+
 sdk_config(
     name = "sdk_config",
     bucket = ":s3_bucket",
+    ca_bundle = ":ca_bundle",
     endpoint = ":s3_endpoint",
     profile = ":aws_profile",
 )
