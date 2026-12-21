@@ -122,6 +122,7 @@ jobs:
 
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "dist/${source}" --clobber
+            gh release edit "$tag" --notes-file notes.md
           else
             gh release create "$tag" "dist/${source}" \
               --title "$tag" \
@@ -228,6 +229,7 @@ jobs:
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           tag="${{ inputs.tag_name || github.ref_name }}"
           gh release upload "$tag" dist/*.tar.gz dist/overrides-archive.MODULE.bazel --clobber
