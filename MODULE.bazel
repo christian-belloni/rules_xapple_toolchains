@@ -76,7 +76,7 @@ register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//swift_toolchain:macos_swift")
 register_toolchains("//toolchains:linux_test_toolchain")
 
-# Rust tools for xapple_tools, built hermetically with rules_rs.
+# Rust tools in //tools, built hermetically with rules_rs.
 rust_toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
 rust_toolchains.toolchain(
     name = "xapple_rust_toolchains",
@@ -85,8 +85,9 @@ rust_toolchains.toolchain(
 use_repo(rust_toolchains, "xapple_rust_toolchains")
 register_toolchains("@xapple_rust_toolchains//...")
 
-# Prebuilt xapple_tools binaries (actool). The release workflow publishes them
-# as `actool-<version>-<triple>.tar.gz` on GitHub releases.
+# Prebuilt xapple_tools binaries (xctoolrunner). The release workflow
+# publishes them as `xctoolrunner-<version>-<triple>.tar.gz` on GitHub
+# releases.
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
@@ -107,8 +108,10 @@ use_repo(rules_rust, "rules_rust")
 crate = use_extension("@rules_rs//rs:extensions.bzl", "crate")
 crate.from_cargo(
     name = "xapple_crates",
-    cargo_lock = "//xapple_tools:Cargo.lock",
-    cargo_toml = "//xapple_tools:Cargo.toml",
+    cargo_lock = "//tools:Cargo.lock",
+    cargo_toml = "//tools:Cargo.toml",
+    incompatible_no_root_alias_targets = True,
+    incompatible_no_root_crate_data = True,
     platform_triples = [
         "aarch64-apple-darwin",
         "x86_64-apple-darwin",

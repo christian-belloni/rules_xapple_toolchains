@@ -18,14 +18,14 @@ iOS mobile apps, Swift) on a Linux executor.
   and macOS arm64 with the Linux Swift compiler, and
   `//swift_toolchain:HelloSwiftIOS` links a full `.app` (see the spike
   section below).
-- `xctoolrunner` is a full Rust implementation in `xapple_tools` and is wired into
+- `xctoolrunner` is a full Rust implementation in `//tools` and is wired into
   rules_apple's Mac tools toolchain as the `xctoolrunner` dispatcher.
   It compiles image sets, color sets, appearances, macOS/iOS app icons,
   packed atlases (`KLNI`), `SISM`, `BITMAPKEYS`, `.icns`, loose iOS icon
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.5`.
+  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.6`.
 
 ## Key files
 
@@ -41,7 +41,8 @@ iOS mobile apps, Swift) on a Linux executor.
   actool and ibtool.
 - `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
   (published as `actool-<version>-<triple>.tar.gz` until the next release).
-- `xapple_tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs targets).
+- `tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs), the Python
+  tools and the prebuilt tool extension.
 - `swift_toolchain/` - Swift cross-compilation toolchains (iOS + macOS).
 
 ## Environment
@@ -89,7 +90,7 @@ iOS mobile apps, Swift) on a Linux executor.
 ## Releases
 
 - Tag `v*` triggers `.github/workflows/release.yaml`.
-- `ci/binaries_changed.py` detects whether `xapple_tools` inputs changed;
+- `ci/binaries_changed.py` detects whether the `//tools` Rust inputs changed;
   unchanged binaries are reused from the previous release.
 - `MODULE.bazel` references a tools version through
   `prebuilt.tool(name = "xapple_tools", version = ...)`.
@@ -146,7 +147,7 @@ Known issues / constraints:
   "26.0"` so rules_apple skips it.
 - Darwin deployment targets come from `minimum_os_version` on the
   `swift_toolchain` (18.0 iOS, 14.0 macOS).
-- `bazel test //xapple_tools/... --config=actiond` currently fails in the
+- `bazel test //tools/... --config=actiond` currently fails in the
   worker runtime with `rustc: libgcc_s.so.1: cannot open shared object file`;
   run the tests locally instead.
 
@@ -185,8 +186,8 @@ Next steps:
 ## Useful commands
 
 ```sh
-cargo test --manifest-path xapple_tools/Cargo.toml
-bazel test //xapple_tools/...
+cargo test --manifest-path tools/Cargo.toml
+bazel test //tools/...
 bazel build //examples/macos_app_resources:HelloImageset --config=actiond --config=macos
 XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //examples/ios_app:HelloIOS --config=actiond --config=ios

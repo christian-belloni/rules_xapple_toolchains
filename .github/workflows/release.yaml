@@ -147,14 +147,14 @@ jobs:
           external-cache: true
           repository-cache: true
       - name: Build
-        run: bazel build -c opt //xapple_tools/crates/xctoolrunner:xctoolrunner ${{ matrix.platform }}
+        run: bazel build -c opt //tools/crates/xctoolrunner:xctoolrunner ${{ matrix.platform }}
       - name: Package
         shell: bash
         run: |
           tag="${{ inputs.tag_name || github.ref_name }}"
           version="${tag#v}"
           mkdir -p dist
-          cp bazel-bin/xapple_tools/crates/xctoolrunner/xctoolrunner dist/xctoolrunner
+          cp bazel-bin/tools/crates/xctoolrunner/xctoolrunner dist/xctoolrunner
           files=(xctoolrunner)
           if [ -f LICENSE ]; then
             cp LICENSE dist/

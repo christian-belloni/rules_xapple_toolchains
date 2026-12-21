@@ -1,5 +1,5 @@
 load("@rules_rust//rust:defs.bzl", "rust_binary", "rust_test")
-load("@xapple_crates//:defs.bzl", "all_crate_deps")
+load("@xapple_crates//xapple-xctoolrunner:data.bzl", "all_crate_deps")
 
 package(default_visibility = ["//visibility:public"])
 
@@ -13,6 +13,6 @@ rust_binary(
 rust_test(
     name = "xctoolrunner_test",
     crate = ":xctoolrunner",
-    compile_data = ["//xapple_tools/fixtures/actool:simple_image"],
+    compile_data = ["//tools/fixtures/actool:simple_image"],
     edition = "2024",
 )

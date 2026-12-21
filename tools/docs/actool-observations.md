@@ -1,9 +1,9 @@
 # actool / Assets.car observations
 
 Black-box observations from archives produced by Xcode 27.2 `actool` on the
-fixtures in `xapple_tools/fixtures/actool`. No Apple binaries were inspected;
+fixtures in `tools/fixtures/actool`. No Apple binaries were inspected;
 everything below comes from parsing the produced files and differential
-experiments. The Rust writer in `xapple_tools/crates/actool` is validated
+experiments. The Rust writer in `tools/crates/actool` is validated
 against macOS `assetutil` and CoreUI's private `CUICatalog`.
 
 ## BOM container (big-endian)

@@ -20,10 +20,10 @@ working-tree section lists uncommitted progress.
 Working tree (not committed yet):
 
 - A4: hand-built `ISTC` writer in
-  `xapple_tools/crates/actool/src/rendition.rs`, plus key, `KEYFORMAT`,
+  `tools/crates/xctoolrunner/src/rendition.rs`, plus key, `KEYFORMAT`,
   `FACETKEYS` and `BITMAPKEYS` writers and
   `actool --xapple-pack-image <png> <name> <out.car>` (uncompressed BGRA
-  `MLEC` payload, PNG input via `xapple_tools/crates/actool/src/image.rs`).
+  `MLEC` payload, PNG input via `tools/crates/xctoolrunner/src/image.rs`).
 - A5: `.xcassets` parser (`catalog.rs`), multi-rendition packer (`pack.rs`)
   with dark appearances, color `RLOC` renditions and sorted trees, and an
   actool-compatible `--compile <dir> ...` CLI. Image/color output matches
@@ -54,7 +54,7 @@ Working tree (not committed yet):
   "No rendition tree found".
 - Rendition width/height offsets corrected: width is at 12, height at 16.
 
-`cargo test --manifest-path xapple_tools/Cargo.toml` is green (29 tests).
+`cargo test --manifest-path tools/Cargo.toml` is green (29 tests).
 Packed catalogs are accepted by `assetutil --info` and
 `assetutil --validate-file` (including multisize icon validation) for both
 macOS and iOS key formats, and CoreUI's private `CUICatalog` returns the exact
@@ -86,22 +86,22 @@ dark-appearance inputs.
 
 ```sh
 # Oracle outputs for the ladder (needs a Mac with Xcode):
-xapple_tools/tools/record_expected.sh
+tools/record_expected.sh
 
 # Rust tests:
-cargo test --manifest-path xapple_tools/Cargo.toml
+cargo test --manifest-path tools/Cargo.toml
 
 # Dump a recorded archive:
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
-    --xapple-dump-car xapple_tools/fixtures/actool/images/expected/Assets.car
+cargo run -q --manifest-path tools/Cargo.toml -p xapple-xctoolrunner -- \
+    --xapple-dump-car tools/fixtures/actool/images/expected/Assets.car
 
 # Rewrite an archive through our writer (optionally with a minimal header):
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
+cargo run -q --manifest-path tools/Cargo.toml -p xapple-xctoolrunner -- \
     --xapple-rewrite-car in.car out.car --xapple-minimal-header
 assetutil --info out.car
 
 # Build a minimal archive from one PNG and validate it with Apple's tools:
-cargo run -q --manifest-path xapple_tools/Cargo.toml -p xapple-xctoolrunner -- \
+cargo run -q --manifest-path tools/Cargo.toml -p xapple-xctoolrunner -- \
     --xapple-pack-image Image.png Image out.car
 assetutil --info out.car
 assetutil --validate-file out.car
@@ -109,6 +109,6 @@ assetutil --validate-file out.car
 
 ## Open questions
 
-See `xapple_tools/docs/actool-observations.md`. The main ones: the asset
+See `tools/docs/actool-observations.md`. The main ones: the asset
 identifier derivation, payload codecs (`dmp2`, CgBI PNG, LZFSE), multi-leaf
 B+ tree layout, and icon glass rendering.

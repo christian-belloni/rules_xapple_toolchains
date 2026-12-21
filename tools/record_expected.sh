@@ -25,7 +25,7 @@ record() {
   echo "recorded $name -> $dest"
 }
 
-record simple   xapple_tools/fixtures/actool/simple/Simple.xcassets
+record simple   tools/fixtures/actool/simple/Simple.xcassets
 record images   examples/macos_app_resources/Images.xcassets
 record scales   examples/macos_app_resources/ImagesScales.xcassets
 record colors   examples/macos_app_resources/Colors.xcassets

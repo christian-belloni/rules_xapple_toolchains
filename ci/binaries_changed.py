@@ -15,9 +15,9 @@ BINARIES = {
     "xctoolrunner": {
         "crate_hub": "xapple_crates",
         "paths": [
-            "xapple_tools/Cargo.lock",
-            "xapple_tools/Cargo.toml",
-            "xapple_tools/crates",
+            "tools/Cargo.lock",
+            "tools/Cargo.toml",
+            "tools/crates",
         ],
         "load_insensitive": {
             "tools/prebuilt_tools.bzl": None,

@@ -1,6 +1,12 @@
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
 
+# Cargo workspace files consumed by rules_rs' `crate.from_cargo`.
+exports_files([
+    "Cargo.lock",
+    "Cargo.toml",
+])
+
 py_library(
     name = "codesigningtool_lib",
     srcs = ["codesigningtool.py"],

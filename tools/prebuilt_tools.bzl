@@ -126,7 +126,7 @@ prebuilt_tool_repository = repository_rule(
             doc = "Optional SHA-256 of the archive, keyed by triple.",
         ),
         "tool": attr.string(
-            doc = "Binary name, e.g. actool.",
+            doc = "Binary name, e.g. xctoolrunner.",
             mandatory = True,
         ),
         "triples": attr.string_list(
@@ -158,9 +158,9 @@ _tool_tag = tag_class(
         "sha256s": attr.string_dict(
             doc = "Optional SHA-256 of the archive, keyed by triple.",
         ),
-        "tool": attr.string(
+            "tool": attr.string(
             doc = "Binary name to expose.",
-            default = "actool",
+            default = "xctoolrunner",
         ),
         "triples": attr.string_list(
             doc = "Platform triples to download.",

@@ -2,5 +2,5 @@
 /dist/
 *.tar.xz
 
-xapple_tools/target/
-xapple_tools/fixtures/**/expected/
+tools/target/
+tools/fixtures/**/expected/
