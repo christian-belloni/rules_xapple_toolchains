@@ -170,6 +170,18 @@ bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
   --file dist/iphoneos.sdk.tar.gz
 ```
 
+The upload reads its defaults from Bazel flags, so `.bazelrc` can configure it:
+
+```text
+build --//tools:s3_bucket=s3://my-bucket/sdks
+build --//tools:s3_endpoint=https://s3.example.com   # S3-compatible stores
+build --//tools:aws_profile=deploy
+```
+
+Command-line flags to `sdk_upload` still override them, and the AWS CLI reads
+the credentials for the profile from `~/.aws` or the environment - Bazel's own
+`--credential_helper` only applies to its downloader.
+
 Downloading an `s3://` URL goes through Bazel's downloader, so add rules_s3 to
 your MODULE.bazel and configure its credential helper (see the rules_s3
 README), then export the printed `XAPPLE_IPHONEOS_SDK_URL` and

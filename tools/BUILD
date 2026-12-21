@@ -1,13 +1,42 @@
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load(":sdk_config.bzl", "sdk_config")
+
+# S3 settings for sdk_upload, configurable from .bazelrc:
+#   build --//tools:s3_bucket=s3://my-bucket/sdks
+string_flag(
+    name = "s3_bucket",
+    build_setting_default = "",
+)
+
+string_flag(
+    name = "s3_endpoint",
+    build_setting_default = "",
+)
+
+string_flag(
+    name = "aws_profile",
+    build_setting_default = "",
+)
+
+sdk_config(
+    name = "sdk_config",
+    bucket = ":s3_bucket",
+    endpoint = ":s3_endpoint",
+    profile = ":aws_profile",
+)
 
 # Uploads a packaged SDK archive to S3 and prints the environment that
 # consumes it (see the README).
 sh_binary(
     name = "sdk_upload",
     srcs = ["sdk_upload.sh"],
-    data = ["@aws//:aws"],
+    data = [
+        ":sdk_config",
+        "@aws//:aws",
+    ],
     tags = ["manual"],
 )
 

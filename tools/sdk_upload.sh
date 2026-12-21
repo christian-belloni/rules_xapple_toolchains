@@ -13,10 +13,34 @@
 # credential helper.
 set -euo pipefail
 
-bucket=""
+# Defaults from the Bazel build settings (//tools:s3_bucket, s3_endpoint,
+# aws_profile); command line flags below override them.
+find_runfile() {
+  local path="$1" root candidate
+  for root in "${RUNFILES_DIR:-}" "$0.runfiles"; do
+    [[ -n "$root" && -d "$root" ]] || continue
+    for candidate in "$root/$path" "$root"/*/"$path"; do
+      if [[ -e "$candidate" ]]; then
+        echo "$candidate"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+config=$(find_runfile tools/sdk_config.sh || true)
+if [[ -n "$config" ]]; then
+  # shellcheck disable=SC1090
+  source "$config"
+fi
+if [[ -n "${AWS_PROFILE:-}" ]]; then
+  export AWS_PROFILE
+fi
+
+bucket="${S3_BUCKET:-}"
 file=""
 sdk="iphoneos"
-endpoint=""
+endpoint="${S3_ENDPOINT:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bucket) bucket="$2"; shift 2 ;;
