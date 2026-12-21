@@ -63,11 +63,17 @@ jobs:
 
   release:
     name: Publish source archive
+    needs:
+      - patched_modules
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: patched-modules
+          path: dist
       - name: Resolve tag
         id: tag
         run: echo "name=${{ inputs.tag_name || github.ref_name }}" >> "$GITHUB_OUTPUT"
@@ -107,7 +113,11 @@ jobs:
             echo
             echo "Prebuilt \`xctoolrunner\` binaries for every supported platform are attached below."
             echo
-            echo "If you prefer \`archive_override\` over vendoring patches, use \`overrides-archive.MODULE.bazel\` from the assets."
+            echo "Or skip vendoring the patches: copy \`overrides-archive.MODULE.bazel\` into your workspace and include it."
+            echo
+            echo '```starlark'
+            cat "dist/overrides-archive.MODULE.bazel"
+            echo '```'
           } > notes.md
 
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -186,11 +196,7 @@ jobs:
           path: dist/*.tar.gz
 
   patched_modules:
-    name: Attach patched module archives
-    needs:
-      - release
-      - detect_changes
-    if: ${{ always() && needs.detect_changes.result == 'success' }}
+    name: Package patched module archives
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -203,6 +209,22 @@ jobs:
             --tag "$tag" \
             --output-dir dist \
             --snippet dist/overrides-archive.MODULE.bazel
+      - uses: actions/upload-artifact@v7
+        with:
+          name: patched-modules
+          path: dist/*
+
+  attach_patched_modules:
+    name: Attach patched module archives
+    needs:
+      - release
+      - patched_modules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: patched-modules
+          path: dist
       - name: Attach to release
         env:
           GH_TOKEN: ${{ github.token }}
