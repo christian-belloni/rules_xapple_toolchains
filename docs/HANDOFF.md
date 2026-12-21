@@ -25,7 +25,7 @@ iOS mobile apps, Swift) on a Linux executor.
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.20`.
+  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.21`.
 
 ## Key files
 
@@ -250,3 +250,19 @@ XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
 XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //swift_toolchain:hello_swift --config=actiond --config=macos
 ```
+
+## Recent additions (0.0.14 - 0.0.21)
+
+- SDKs are referenced by label: `osx.from_archive(archive = ...)` /
+  `osx.ios_from_archive(archive = ...)` (no env var, no hosting needed).
+- `osx.frameworks(all = True)` (or `BAZEL_MACOS_ALL_FRAMEWORKS=1`) includes
+  every framework of the iOS and macOS SDK repos; `CoreGraphics` is in the
+  default set because Foundation imports it.
+- The macOS SDK repository from hermetic-llvm is shared by the cc and Swift
+  toolchains (`@macos_sdk//sysroot:usr/lib/swift`).
+- `//tools:sdk_upload` uses rules_aws' hermetic AWS CLI and reads
+  `//tools:s3_bucket`, `s3_endpoint`, `aws_profile` flags.
+- Releases attach patched module archives and `overrides-archive.MODULE.bazel`
+  for consumers (`rules_apple`, `rules_swift`, `apple_support`,
+  `rules_python`, `llvm`).
+- `MODULE.bazel` depends on rules_aws and rules_s3.
