@@ -15,13 +15,20 @@ set -euo pipefail
 
 resolve_runfile() {
   local path="$1"
-  if [[ -n "${RUNFILES_DIR:-}" && -e "$RUNFILES_DIR/_main/$path" ]]; then
-    echo "$RUNFILES_DIR/_main/$path"
-  elif [[ -e "$0.runfiles/_main/$path" ]]; then
-    echo "$0.runfiles/_main/$path"
-  else
-    echo "$path"
-  fi
+  # The top-level runfiles directory is named after the main repository
+  # (the consumer's workspace when run as @rules_xapple_toolchains//...), and
+  # this module's files live under its own repository name.
+  local root candidate
+  for root in "${RUNFILES_DIR:-}" "$0.runfiles"; do
+    [[ -n "$root" && -d "$root" ]] || continue
+    for candidate in "$root/$path" "$root"/*/"$path"; do
+      if [[ -e "$candidate" ]]; then
+        echo "$candidate"
+        return 0
+      fi
+    done
+  done
+  echo "$path"
 }
 
 platform=all
