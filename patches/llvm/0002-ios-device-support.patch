@@ -301,6 +301,27 @@
          ),
          "arch": attr.string(
              mandatory = True,
+--- a/http_bsdtar_archive.bzl
++++ b/http_bsdtar_archive.bzl
+@@ -188,7 +188,17 @@
+     host_bsdtar = _host_bsdtar_label(rctx)
+     res = rctx.execute([rctx.path(host_bsdtar)] + args)
+     if res.return_code != 0:
+-        fail("Failed to extract archive: {}\n{}".format(res.stderr, res.stdout))
++        # bsdtar exits non-zero when an --include pattern matches nothing
++        # (e.g. the PrivateFrameworks entries a given SDK does not have), even
++        # though the extraction itself succeeded. Only fail on other errors.
++        unexpected = [
++            line
++            for line in res.stderr.splitlines()
++            if "Not found in archive" not in line
++            and not line.startswith("tar: Error exit delayed")
++        ]
++        if unexpected:
++            fail("Failed to extract archive: {}\n{}".format(res.stderr, res.stdout))
+ 
+     if keep_file:
+         rctx.delete(keep_file)
 --- a/platforms/common.bzl
 +++ b/platforms/common.bzl
 @@ -9,6 +9,7 @@
