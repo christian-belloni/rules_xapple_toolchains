@@ -39,6 +39,7 @@ single_version_override(
         "//patches/rules_apple:0004-cpp-link-for-objc-executable.patch",
         "//patches/rules_apple:0005-bundletool-writable-tree.patch",
         "//patches/rules_apple:0007-remote-unsigned-bundling.patch",
+        "//patches/rules_apple:0008-llvm-strip.patch",
     ],
 )
 

@@ -1,0 +1,46 @@
+--- a/apple/internal/compilation_support.bzl
++++ b/apple/internal/compilation_support.bzl
+@@ -23,6 +23,10 @@
+     "cc_common",
+ )
+ load(
++    "//apple/internal:apple_toolchains.bzl",
++    "apple_toolchain_utils",
++)
++load(
+     "//apple/internal:platform_support.bzl",
+     "platform_support",
+ )
+@@ -172,12 +176,31 @@
+         paths.join(ctx.label.package, name),
+         apple_platform_info.target_build_config.bin_dir,
+     )
++
++    # Prefer the LLVM strip from the execution platform's toolchain; the Xcode
++    # binary is only available on a Mac.
++    strip_tool = getattr(
++        apple_toolchain_utils.get_mac_toolchain(ctx),
++        "llvm_strip",
++        None,
++    )
+     args = ctx.actions.args()
+-    args.add("strip")
++    if not strip_tool:
++        args.add("strip")
+     if strip_safe:
+         args.add("-x")
+     args.add("-o", stripped_binary)
+     args.add(binary)
++    if strip_tool:
++        ctx.actions.run(
++            arguments = [args],
++            executable = strip_tool,
++            inputs = [binary],
++            mnemonic = "ObjcBinarySymbolStrip",
++            outputs = [stripped_binary],
++        )
++        return stripped_binary
++
+     xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
+     apple_common_platform = platform_support.apple_common_platform_from_platform_info(
+         apple_platform_info = apple_platform_info,

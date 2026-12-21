@@ -5,4 +5,5 @@ exports_files([
     "0004-cpp-link-for-objc-executable.patch",
     "0005-bundletool-writable-tree.patch",
     "0007-remote-unsigned-bundling.patch",
+    "0008-llvm-strip.patch",
 ])
