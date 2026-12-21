@@ -2,6 +2,15 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.22
+- macOS SDK keeps the framework-conditional header sets (`device/` for
+  IOKit, `libDER` for Security, Tcl/Tk, cups) when
+  `osx.frameworks(all = True)` stages every framework. Previously IOKit's
+  headers were included while `device/device_types.h` was excluded, breaking
+  any target that includes `<IOKit/IOKitLib.h>`.
+- `usr/include/device.modulemap` is now kept together with the `device/`
+  headers.
+
 ## 0.0.20
 - SDK extraction prunes dangling symlinks (framework stubs of frameworks the
   minimal sysroot lacks), fixing "file type ... not supported" failures with

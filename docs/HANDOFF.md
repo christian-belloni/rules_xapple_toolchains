@@ -25,7 +25,7 @@ iOS mobile apps, Swift) on a Linux executor.
   PNGs and partial Info.plists. Output is structurally at parity with
   actool for client-shaped catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.21`.
+  `//tools:prebuilt_tools.bzl`; latest published release is `v0.0.22`.
 
 ## Key files
 
@@ -251,8 +251,11 @@ XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //swift_toolchain:hello_swift --config=actiond --config=macos
 ```
 
-## Recent additions (0.0.14 - 0.0.21)
+## Recent additions (0.0.14 - 0.0.22)
 
+- `osx.frameworks(all = True)` keeps the framework-conditional headers
+  (`device/` for IOKit, `libDER` for Security, Tcl/Tk, cups); they were
+  dropped even though the frameworks were staged.
 - SDKs are referenced by label: `osx.from_archive(archive = ...)` /
   `osx.ios_from_archive(archive = ...)` (no env var, no hosting needed).
 - `osx.frameworks(all = True)` (or `BAZEL_MACOS_ALL_FRAMEWORKS=1`) includes
