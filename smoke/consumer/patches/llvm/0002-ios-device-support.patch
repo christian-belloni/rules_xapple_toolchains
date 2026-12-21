@@ -28,6 +28,24 @@
              "lib/builtins/cpu_model/aarch64/fmv/apple.inc",
          ],
          "@llvm//platforms/config:windows_aarch64": [
+--- a/3rd_party/macos_sdk/CLTools_macOSNMOS_SDK.BUILD.bazel
++++ b/3rd_party/macos_sdk/CLTools_macOSNMOS_SDK.BUILD.bazel
+@@ -8,3 +8,6 @@
+ )
+ 
+ macos_sdk_libcxx_headers()
++
++# The Swift standard library, consumed by the Swift toolchain.
++exports_files(["usr/lib/swift"])
+--- a/3rd_party/macos_sdk/HostMacOSSDK.BUILD.bazel
++++ b/3rd_party/macos_sdk/HostMacOSSDK.BUILD.bazel
+@@ -13,3 +13,6 @@
+ )
+ 
+ macos_sdk_libcxx_headers()
++
++# The Swift standard library, consumed by the Swift toolchain.
++exports_files(["usr/lib/swift"])
 --- a/MODULE.bazel
 +++ b/MODULE.bazel
 @@ -160,6 +160,7 @@
@@ -40,7 +58,16 @@
  
 --- a/extensions/osx.bzl
 +++ b/extensions/osx.bzl
-@@ -68,7 +68,8 @@
+@@ -4,6 +4,8 @@
+ 
+ # Opinionated list of frameworks for minimal macOS SDK.
+ _DEFAULT_FRAMEWORKS = [
++    # Foundation imports CoreGraphics headers (NSGeometry).
++    "CoreGraphics",
+     "CoreFoundation",
+     "Foundation",
+     "Kernel",
+@@ -68,7 +70,8 @@
      if not sdk_usr_lib.exists:
          fail("Host macOS SDK is missing usr/lib: {}".format(sdk_path))
  
@@ -50,7 +77,7 @@
      rctx.symlink(sdk_path.get_child("System"), "sysroot/System")
      rctx.symlink(sdk_path.get_child("usr"), "sysroot/usr")
      rctx.file("sysroot/BUILD.bazel", rctx.read(rctx.attr._build_file))
-@@ -97,6 +98,53 @@
+@@ -97,21 +100,92 @@
      local = True,
  )
  
@@ -68,6 +95,27 @@
 +    doc = "Placeholder used when no iPhoneOS SDK archive is configured.",
 +)
 +
++def _resolve_archive(mctx, tag, name):
++    """Returns {urls, sha256, strip_prefix, type} for an archive tag.
++
++    The archive can come from `urls` or from a file in the module's repo
++    tree (`archive`), which avoids environment variables and hosting.
++    """
++    archive = getattr(tag, "archive", None)
++    if archive != None and tag.urls:
++        fail("%s: set either `archive` or `urls`, not both" % name)
++    urls = tag.urls
++    if archive != None:
++        urls = ["file://" + str(mctx.path(archive))]
++    if not urls:
++        fail("%s: one of `archive` or `urls` is required" % name)
++    return struct(
++        sha256 = tag.sha256,
++        strip_prefix = tag.strip_prefix,
++        type = tag.type,
++        urls = urls,
++    )
++
 +def _get_ios_from_archive(mctx):
 +    module_selected_archive = None
 +
@@ -80,12 +128,12 @@
 +            continue
 +
 +        if getattr(mod, "is_root", False):
-+            return module_archives[0]
++            return _resolve_archive(mctx, module_archives[0], "osx.ios_from_archive")
 +
 +        module_selected_archive = module_archives[0]
 +
 +    if module_selected_archive != None:
-+        return module_selected_archive
++        return _resolve_archive(mctx, module_selected_archive, "osx.ios_from_archive")
 +
 +    # Linux builds cannot shell out to xcrun; let the environment provide an
 +    # archive of the iPhoneOS SDK instead.
@@ -104,7 +152,25 @@
  def _osx_extension_impl(mctx):
      frameworks = []
      libraries = []
-@@ -124,9 +172,6 @@
+     experimental_include_all_sdk_libs = False
++    all_frameworks = False
+     sdk_source = _get_sdk_source(mctx)
+ 
+     for module in mctx.modules:
+         for frameworks_tag in module.tags.frameworks:
+             frameworks.extend(frameworks_tag.names)
++            all_frameworks = all_frameworks or frameworks_tag.all
+         for libraries_tag in module.tags.libraries:
+             libraries.extend(libraries_tag.names)
+         if len(module.tags.experimental_include_all_sdk_libs) > 0:
+             experimental_include_all_sdk_libs = True
+ 
+     experimental_include_all_sdk_libs = mctx.getenv("BAZEL_MACOS_EXPERIMENTAL_INCLUDE_ALL_SDK_LIBS") == "1"
++    all_frameworks = all_frameworks or mctx.getenv("BAZEL_MACOS_ALL_FRAMEWORKS") == "1"
+     frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
+     if frameworks_env:
+         frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
+@@ -124,11 +198,10 @@
      # Users can extend the sysroot via `osx.frameworks` module extension tag.
  
      includes = [
@@ -113,18 +179,121 @@
 -        "SDKSettings.json",
          "usr/include/**",
          "usr/lib/libc++*",
++        # The Swift toolchain reads its standard library from this SDK.
++        "usr/lib/swift/**",
      ]
-@@ -254,6 +299,47 @@
+ 
+     if experimental_include_all_sdk_libs:
+@@ -149,9 +222,14 @@
+     for library in libraries:
+         includes.append("usr/lib/%s*" % library)
+ 
+-    for framework in frameworks:
+-        includes.append("System/Library/Frameworks/%s.framework/**" % framework)
+-        includes.append("System/Library/PrivateFrameworks/%s.framework/**" % framework)
++    if all_frameworks:
++        includes.append("System/Library/Frameworks/**")
++        includes.append("System/Library/PrivateFrameworks/**")
++        # that makes Bazel's directory globbing fail.
++    else:
++        for framework in frameworks:
++            includes.append("System/Library/Frameworks/%s.framework/**" % framework)
++            includes.append("System/Library/PrivateFrameworks/%s.framework/**" % framework)
+ 
+     # The following directories are unused, deprecated, or private headers.
+     # These components:
+@@ -159,17 +237,16 @@
+     # - Belong to legacy, internal, or low-level subsystems not used in typical builds
+     # - May require entitlements or special privileges to use
+     excludes = [
+-        "usr/include/device.modulemap",
+         "usr/share/**",
+         "usr/libexec/**",
+         # "usr/lib/log/**", # SIGNPOST ??
+-        "usr/lib/swift/**",
++        # usr/lib/swift is kept: the Swift toolchain reads the standard
++        # library from this SDK repository.
+         "usr/lib/updaters/**",
+         "usr/include/apache2/**",
+         "usr/include/AppleArchive/**",
+         "usr/include/apr-1/**",
+         "usr/include/atm/**",
+-        "usr/include/bank/**",
+         "usr/include/default_pager/**",
+         "usr/include/EndpointSecurity/**",
+         "usr/include/libexslt/**",
+@@ -211,17 +288,26 @@
+         "usr/lib/libtk*",
+     ]
+ 
+-    if "IOKit" not in frameworks:
+-        excludes.append("usr/include/device/**")
+-    if "Security" not in frameworks:
+-        excludes.append("usr/include/libDER/**")
+-    if "Tcl" not in frameworks:
+-        excludes.append("usr/include/tcl*")
+-    if "Tk" not in frameworks:
+-        excludes.append("usr/include/tk*")
+-    if "PrintCore" not in frameworks:
+-        excludes.append("usr/include/cups/**")
++    # With all_frameworks every framework is staged, so none of the
++    # framework-conditional header sets may be dropped.
++    if not all_frameworks:
++        if "IOKit" not in frameworks:
++            excludes.append("usr/include/device/**")
++            excludes.append("usr/include/device.modulemap")
++        if "Security" not in frameworks:
++            excludes.append("usr/include/libDER/**")
++        if "Tcl" not in frameworks:
++            excludes.append("usr/include/tcl*")
++        if "Tk" not in frameworks:
++            excludes.append("usr/include/tk*")
++        if "PrintCore" not in frameworks:
++            excludes.append("usr/include/cups/**")
+ 
++    if all_frameworks:
++        # Ruby.framework ships a self-referential `ruby/ruby -> .` symlink
++        # that makes Bazel's directory globbing fail.
++        excludes.append("System/Library/Frameworks/Ruby.framework/Versions/*/Headers/ruby/ruby")
++
+     if sdk_source.kind == "host":
+         _host_macos_sdk_repository(
+             name = "macos_sdk",
+@@ -229,7 +315,7 @@
+             includes = includes,
+         )
+     else:
+-        from_archive = sdk_source.tag
++        from_archive = _resolve_archive(mctx, sdk_source.tag, "osx.from_archive")
+         archive_kwargs = {
+             "name": "macos_sdk",
+             "files": {
+@@ -238,6 +324,7 @@
+             "sha256": from_archive.sha256,
+             "includes": includes,
+             "excludes": excludes,
++            "prune_dangling_symlinks": True,
+             "strip_prefix": from_archive.strip_prefix,
+             "urls": from_archive.urls,
+         }
+@@ -254,6 +341,71 @@
                  **archive_kwargs
              )
  
 +    ios_from_archive = _get_ios_from_archive(mctx)
 +    if ios_from_archive != None:
-+        ios_kwargs = dict(archive_kwargs)
-+        ios_kwargs["name"] = "ios_sdk"
-+        ios_kwargs["sha256"] = ios_from_archive.sha256
-+        ios_kwargs["strip_prefix"] = ios_from_archive.strip_prefix
-+        ios_kwargs["urls"] = ios_from_archive.urls
++        # Built independently of the macOS SDK source: the macOS SDK may come
++        # from the host Xcode, which has no archive kwargs.
++        ios_kwargs = {
++            "name": "ios_sdk",
++            "prune_dangling_symlinks": True,
++            "files": {
++                "sysroot/BUILD.bazel": "//3rd_party/macos_sdk:CLTools_macOSNMOS_SDK.BUILD.bazel",
++            },
++            "sha256": ios_from_archive.sha256,
++            "strip_prefix": ios_from_archive.strip_prefix,
++            "urls": ios_from_archive.urls,
++        }
 +        # The macOS include list names frameworks that the iPhoneOS SDK does
 +        # not have; use a Darwin-compatible minimal set for iOS.
 +        ios_kwargs["includes"] = [
@@ -145,6 +314,23 @@
 +            "System/Library/Frameworks/UIKit.framework/*",
 +            "System/Library/Frameworks/Security.framework/*",
 +        ]
++        if all_frameworks:
++            ios_kwargs["includes"] = [
++                "usr/include/*",
++                "usr/lib/libc++*",
++                "usr/lib/libc.tbd",
++                "usr/lib/libcharset*",
++                "usr/lib/libdl*",
++                "usr/lib/libiconv*",
++                "usr/lib/libm.tbd",
++                "usr/lib/libobjc*",
++                "usr/lib/libresolv*",
++                "usr/lib/libpthread.tbd",
++                "usr/lib/libSystem*",
++                "usr/lib/libz*",
++                "System/Library/Frameworks/**",
++                "System/Library/PrivateFrameworks/**",
++            ]
 +        # The SDK ships libxml2 twice: the real module map in usr/include/libxml
 +        # and an extern shim in usr/include/libxml2 that points back at it
 +        # through a symlink. Clang loads both and reports a module
@@ -162,23 +348,54 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -276,6 +362,15 @@
+@@ -262,7 +414,11 @@
+ 
+ _frameworks_tag = tag_class(
+     attrs = {
+-        "names": attr.string_list(mandatory = True),
++        "names": attr.string_list(),
++        "all": attr.bool(
++            default = False,
++            doc = "Include every framework of the SDK (a much larger sysroot).",
++        ),
+     },
+ )
+ 
+@@ -276,12 +432,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
 +_ios_from_archive_tag = tag_class(
 +    attrs = {
-+        "urls": attr.string_list(mandatory = True),
-+        "sha256": attr.string(mandatory = True),
-+        "strip_prefix": attr.string(mandatory = True),
-+        "type": attr.string(mandatory = True),
++        "archive": attr.label(
++            allow_single_file = True,
++            doc = "A packaged iPhoneOS SDK archive in this module's tree; alternative to `urls`.",
++        ),
++        "urls": attr.string_list(),
++        "sha256": attr.string(),
++        "strip_prefix": attr.string(default = "iPhoneOS.sdk"),
++        "type": attr.string(default = "tar.gz"),
 +    },
 +)
 +
  _from_archive_tag = tag_class(
      attrs = {
-         "urls": attr.string_list(mandatory = True),
-@@ -295,6 +390,7 @@
+-        "urls": attr.string_list(mandatory = True),
+-        "sha256": attr.string(mandatory = True),
+-        "strip_prefix": attr.string(mandatory = True),
+-        "type": attr.string(mandatory = True),
++        "archive": attr.label(
++            allow_single_file = True,
++            doc = "A packaged SDK archive in this module's tree; alternative to `urls`.",
++        ),
++        "urls": attr.string_list(),
++        "sha256": attr.string(),
++        "strip_prefix": attr.string(default = ""),
++        "type": attr.string(default = "tar.gz"),
+     },
+ )
+ 
+@@ -295,6 +468,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,
@@ -197,6 +414,75 @@
          ),
          "arch": attr.string(
              mandatory = True,
+--- a/http_bsdtar_archive.bzl
++++ b/http_bsdtar_archive.bzl
+@@ -188,13 +188,30 @@
+     host_bsdtar = _host_bsdtar_label(rctx)
+     res = rctx.execute([rctx.path(host_bsdtar)] + args)
+     if res.return_code != 0:
+-        fail("Failed to extract archive: {}\n{}".format(res.stderr, res.stdout))
++        # bsdtar exits non-zero when an --include pattern matches nothing
++        # (e.g. the PrivateFrameworks entries a given SDK does not have), even
++        # though the extraction itself succeeded. Only fail on other errors.
++        unexpected = [
++            line
++            for line in res.stderr.splitlines()
++            if "Not found in archive" not in line
++            and not line.startswith("tar: Error exit delayed")
++        ]
++        if unexpected:
++            fail("Failed to extract archive: {}\n{}".format(res.stderr, res.stdout))
+ 
+     if keep_file:
+         rctx.delete(keep_file)
+     _ensure_placeholder_dirs(rctx, add_prefix)
+     rctx.delete(archive)
+ 
++    if rctx.attr.prune_dangling_symlinks:
++        rctx.execute([
++            "bash",
++            "-c",
++            "find %s -type l -print0 | while IFS= read -r -d '' link; do [ -e \"$link\" ] || rm -f \"$link\"; done" % (add_prefix or "."),
++        ])
++
+     workspace_and_buildfile(rctx)
+     remote_files_info = download_remote_files(rctx)
+     remote_patches_info = patch(rctx)
+@@ -214,6 +231,9 @@
+     "canonical_id": attr.string(),
+     "strip_prefix": attr.string(),
+     "add_prefix": attr.string(default = ""),
++    "prune_dangling_symlinks": attr.bool(
++        doc = "Remove broken symlinks from the extracted tree.",
++    ),
+     "files": attr.string_keyed_label_dict(default = {}),
+     "type": attr.string(),
+     "patches": attr.label_list(default = []),
+--- a/http_pkg_archive.bzl
++++ b/http_pkg_archive.bzl
+@@ -34,6 +34,13 @@
+ 
+     rctx.delete(".downloaded.pkg")
+ 
++    if rctx.attr.prune_dangling_symlinks:
++        rctx.execute([
++            "bash",
++            "-c",
++            "find %s -type l -print0 | while IFS= read -r -d '' link; do [ -e \"$link\" ] || rm -f \"$link\"; done" % rctx.attr.dst,
++        ])
++
+     for file, label in rctx.attr.files.items():
+         rctx.file(file, rctx.read(label))
+ 
+@@ -49,5 +56,8 @@
+         "excludes": attr.string_list(),
+         "strip_prefix": attr.string(),
+         "files": attr.string_keyed_label_dict(),
++        "prune_dangling_symlinks": attr.bool(
++            doc = "Remove broken symlinks from the extracted tree.",
++        ),
+     },
+ )
 --- a/platforms/common.bzl
 +++ b/platforms/common.bzl
 @@ -9,6 +9,7 @@
