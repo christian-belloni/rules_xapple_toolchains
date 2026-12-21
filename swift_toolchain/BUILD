@@ -10,10 +10,7 @@ package(default_visibility = ["//visibility:public"])
 # derives the toolchain root from `swift_driver`, so no string path is needed.
 swift_tools(
     name = "linux_swift_tools",
-    additional_inputs = [
-        ":essentials",
-        "@swift_cxx_runtime_aarch64//:libs",
-    ],
+    additional_inputs = [":essentials"],
     swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
     swift_driver = "@swift_linux_aarch64//:swiftc",
     swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
@@ -31,16 +28,11 @@ filegroup(
 
 genrule(
     name = "swiftc_version",
-    srcs = [
-        ":essentials",
-        "@swift_cxx_runtime_aarch64//:libs",
-        "@swift_cxx_runtime_aarch64//:libstdcxx",
-    ],
+    srcs = [":essentials"],
     tools = [":swiftc"],
     outs = ["swiftc_version.txt"],
     cmd = """
-        lib=$(location @swift_cxx_runtime_aarch64//:libstdcxx)
-        LD_LIBRARY_PATH="$${lib%/*}" $(location :swiftc) --version > $@ 2>&1 || true
+        $(location :swiftc) --version > $@ 2>&1 || true
     """,
     tags = ["manual"],
 )
@@ -51,20 +43,14 @@ genrule(
         "hello.swift",
         ":essentials",
         "@ios_sdk//sysroot",
-        "@swift_cxx_runtime_aarch64//:libs",
-        "@swift_cxx_runtime_aarch64//:libstdcxx",
     ],
     tools = [":swiftc"],
     outs = ["hello.o"],
     cmd = """
         sdk=$(location @ios_sdk//sysroot)
-        if [ -d "$$sdk" ]; then echo "SDK dir exists: $$sdk" >&2; else echo "SDK dir missing: $$sdk" >&2; ls external | grep -i ios >&2 || true; fi
-        lib=$(location @swift_cxx_runtime_aarch64//:libstdcxx)
-        LD_LIBRARY_PATH="$${lib%/*}" $(location :swiftc) \
+        $(location :swiftc) \
             -target arm64-apple-ios18.0 \
             -sdk "$$sdk" \
-            -I "$$sdk/usr/lib/swift" \
-            -L "$$sdk/usr/lib/swift" \
             -parse-as-library -emit-object \
             $(location hello.swift) -o $@
     """,
@@ -80,10 +66,6 @@ genrule(
 swift_toolchain(
     name = "ios_swift_toolchain",
     arch = "aarch64",
-    env = {
-        # The C++ runtime is shipped beside the Swift toolchain inputs.
-        "LD_LIBRARY_PATH": "external/+cxx_runtime_repo+swift_cxx_runtime_aarch64/lib",
-    },
     linker_inputs = ["@swift_linux_aarch64//:ios_runtime"],
     minimum_os_version = "18.0",
     os = "ios",
@@ -103,9 +85,6 @@ toolchain(
 swift_toolchain(
     name = "macos_swift_toolchain",
     arch = "aarch64",
-    env = {
-        "LD_LIBRARY_PATH": "external/+cxx_runtime_repo+swift_cxx_runtime_aarch64/lib",
-    },
     linker_inputs = ["@swift_linux_aarch64//:macos_runtime"],
     minimum_os_version = "14.0",
     os = "macos",

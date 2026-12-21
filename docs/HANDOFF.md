@@ -78,6 +78,11 @@ iOS mobile apps, Swift) on a Linux executor.
   --remote_local_fallback=false --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
   On this Mac Docker publishes the port on IPv6 only, so use `localhost`
   (not `127.0.0.1`) in the Bazel URLs.
+- The Swift compiler needs `libncurses6` and `libsqlite3-0` in the worker
+  userland (`apt-get install -y libncurses6 libsqlite3-0` in the container);
+  libgcc_s/libstdc++ come from the base image. For minimal runtimes like
+  actiond's, `swift_toolchain/cxx_runtime.bzl` can ship them as action
+  inputs again.
 
 ## Releases
 
@@ -157,8 +162,9 @@ Next steps:
 - Code signing is a no-op; entitlements/profiles/app groups are not applied.
 - iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
 - Asset identifier hash is an unknown (placeholder used consistently).
-- Loose Swift toolchain/runtime deps are shipped per action (option B) until
-  the actiond runtime image includes libstdc++/libgcc.
+- The Swift toolchain relies on the worker userland for libgcc_s,
+  libstdc++, libncurses6 and libsqlite3 (actiond's runtime image lacks
+  them; `swift_toolchain/cxx_runtime.bzl` has the per-action workaround).
 - `//tests/app:macos_application_smoke_test` fails under a plain
   `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
   and a macOS target platform has no registered test toolchain. Pre-existing;
