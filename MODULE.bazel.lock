@@ -280,7 +280,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "efLabmw4JKqJxm/ChrAi/E7EnNyE90+xXceLAlHDI40=",
-        "usagesDigest": "K8QPJ3AkKfeUe/2yCbN/bq0QSAP4HUvIxquZANGFLbc=",
+        "usagesDigest": "MwjmonSIn3mvUGvVZwlsaK4pbAJAcxtp+mm0iBAMPwU=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -288,12 +288,13 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.0.6",
+              "version": "0.0.8",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
                 "aarch64-unknown-linux-musl",
-                "x86_64-unknown-linux-musl"
+                "x86_64-unknown-linux-musl",
+                "x86_64-pc-windows-gnullvm"
               ],
               "urls": {},
               "url_template": "",
