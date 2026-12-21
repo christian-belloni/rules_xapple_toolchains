@@ -43,6 +43,21 @@ fn rewrite_car(input: &str, output: &str, minimal_header: bool) -> Result<(), St
     std::fs::write(output, rebuilt).map_err(|err| format!("{output}: {err}"))
 }
 
+fn dump_nib(path: &str) -> Result<(), String> {
+    let bytes = std::fs::read(path).map_err(|err| format!("{path}: {err}"))?;
+    let archive =
+        xapple_core::nib::NibArchive::parse(&bytes).map_err(|err| format!("{path}: {err}"))?;
+    print!("{}", archive.canonical_dump());
+    Ok(())
+}
+
+fn rewrite_nib(input: &str, output: &str) -> Result<(), String> {
+    let bytes = std::fs::read(input).map_err(|err| format!("{input}: {err}"))?;
+    let archive =
+        xapple_core::nib::NibArchive::parse(&bytes).map_err(|err| format!("{input}: {err}"))?;
+    std::fs::write(output, archive.encode()).map_err(|err| format!("{output}: {err}"))
+}
+
 fn pack_image(png: &str, name: &str, output: &str, scale: u32) -> Result<(), String> {
     let decoded = image::read_png(Path::new(png))?;
     let source_name = format!("{name}.png");
@@ -308,6 +323,34 @@ fn main() -> ExitCode {
         };
         let minimal_header = args.iter().any(|arg| arg == "--xapple-minimal-header");
         return match rewrite_car(input, output, minimal_header) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("actool: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    if let Some(position) = args.iter().position(|arg| arg == "--xapple-dump-nib") {
+        let Some(path) = args.get(position + 1) else {
+            eprintln!("actool: --xapple-dump-nib requires a path");
+            return ExitCode::FAILURE;
+        };
+        return match dump_nib(path) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("actool: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+
+    if let Some(position) = args.iter().position(|arg| arg == "--xapple-rewrite-nib") {
+        let (Some(input), Some(output)) = (args.get(position + 1), args.get(position + 2)) else {
+            eprintln!("actool: --xapple-rewrite-nib requires an input and an output path");
+            return ExitCode::FAILURE;
+        };
+        return match rewrite_nib(input, output) {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("actool: {err}");
