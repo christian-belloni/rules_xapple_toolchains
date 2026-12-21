@@ -1,4 +1,4 @@
-# Handoff
+# AGENTS
 
 State of `rules_xapple_toolchains` for a fresh agent session.
 
