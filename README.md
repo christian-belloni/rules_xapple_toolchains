@@ -156,6 +156,16 @@ it when an import needs more:
 osx.frameworks(names = ["AppKit", "Metal", "QuartzCore"])
 ```
 
+When you would rather not track them, include every framework of the SDK
+(the sysroot gets much larger; applies to both the iOS and macOS SDK
+repositories):
+
+```starlark
+osx.frameworks(all = True)
+```
+
+or set `BAZEL_MACOS_ALL_FRAMEWORKS=1`.
+
 
 For iOS device builds, package the iPhoneOS SDK the same way and point the
 llvm module at it (the SDK cannot be redistributed):

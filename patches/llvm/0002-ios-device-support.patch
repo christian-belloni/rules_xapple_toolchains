@@ -77,7 +77,7 @@
      rctx.symlink(sdk_path.get_child("System"), "sysroot/System")
      rctx.symlink(sdk_path.get_child("usr"), "sysroot/usr")
      rctx.file("sysroot/BUILD.bazel", rctx.read(rctx.attr._build_file))
-@@ -97,6 +100,74 @@
+@@ -97,21 +100,92 @@
      local = True,
  )
  
@@ -152,7 +152,25 @@
  def _osx_extension_impl(mctx):
      frameworks = []
      libraries = []
-@@ -124,11 +195,10 @@
+     experimental_include_all_sdk_libs = False
++    all_frameworks = False
+     sdk_source = _get_sdk_source(mctx)
+ 
+     for module in mctx.modules:
+         for frameworks_tag in module.tags.frameworks:
+             frameworks.extend(frameworks_tag.names)
++            all_frameworks = all_frameworks or frameworks_tag.all
+         for libraries_tag in module.tags.libraries:
+             libraries.extend(libraries_tag.names)
+         if len(module.tags.experimental_include_all_sdk_libs) > 0:
+             experimental_include_all_sdk_libs = True
+ 
+     experimental_include_all_sdk_libs = mctx.getenv("BAZEL_MACOS_EXPERIMENTAL_INCLUDE_ALL_SDK_LIBS") == "1"
++    all_frameworks = all_frameworks or mctx.getenv("BAZEL_MACOS_ALL_FRAMEWORKS") == "1"
+     frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
+     if frameworks_env:
+         frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
+@@ -124,11 +198,10 @@
      # Users can extend the sysroot via `osx.frameworks` module extension tag.
  
      includes = [
@@ -166,7 +184,25 @@
      ]
  
      if experimental_include_all_sdk_libs:
-@@ -163,13 +233,13 @@
+@@ -149,9 +222,14 @@
+     for library in libraries:
+         includes.append("usr/lib/%s*" % library)
+ 
+-    for framework in frameworks:
+-        includes.append("System/Library/Frameworks/%s.framework/**" % framework)
+-        includes.append("System/Library/PrivateFrameworks/%s.framework/**" % framework)
++    if all_frameworks:
++        includes.append("System/Library/Frameworks/**")
++        includes.append("System/Library/PrivateFrameworks/**")
++        # that makes Bazel's directory globbing fail.
++    else:
++        for framework in frameworks:
++            includes.append("System/Library/Frameworks/%s.framework/**" % framework)
++            includes.append("System/Library/PrivateFrameworks/%s.framework/**" % framework)
+ 
+     # The following directories are unused, deprecated, or private headers.
+     # These components:
+@@ -163,13 +241,13 @@
          "usr/share/**",
          "usr/libexec/**",
          # "usr/lib/log/**", # SIGNPOST ??
@@ -182,7 +218,19 @@
          "usr/include/default_pager/**",
          "usr/include/EndpointSecurity/**",
          "usr/include/libexslt/**",
-@@ -229,7 +299,7 @@
+@@ -222,6 +300,11 @@
+     if "PrintCore" not in frameworks:
+         excludes.append("usr/include/cups/**")
+ 
++    if all_frameworks:
++        # Ruby.framework ships a self-referential `ruby/ruby -> .` symlink
++        # that makes Bazel's directory globbing fail.
++        excludes.append("System/Library/Frameworks/Ruby.framework/Versions/*/Headers/ruby/ruby")
++
+     if sdk_source.kind == "host":
+         _host_macos_sdk_repository(
+             name = "macos_sdk",
+@@ -229,7 +312,7 @@
              includes = includes,
          )
      else:
@@ -191,7 +239,7 @@
          archive_kwargs = {
              "name": "macos_sdk",
              "files": {
-@@ -238,6 +308,7 @@
+@@ -238,6 +321,7 @@
              "sha256": from_archive.sha256,
              "includes": includes,
              "excludes": excludes,
@@ -199,7 +247,7 @@
              "strip_prefix": from_archive.strip_prefix,
              "urls": from_archive.urls,
          }
-@@ -254,6 +325,54 @@
+@@ -254,6 +338,71 @@
                  **archive_kwargs
              )
  
@@ -237,6 +285,23 @@
 +            "System/Library/Frameworks/UIKit.framework/*",
 +            "System/Library/Frameworks/Security.framework/*",
 +        ]
++        if all_frameworks:
++            ios_kwargs["includes"] = [
++                "usr/include/*",
++                "usr/lib/libc++*",
++                "usr/lib/libc.tbd",
++                "usr/lib/libcharset*",
++                "usr/lib/libdl*",
++                "usr/lib/libiconv*",
++                "usr/lib/libm.tbd",
++                "usr/lib/libobjc*",
++                "usr/lib/libresolv*",
++                "usr/lib/libpthread.tbd",
++                "usr/lib/libSystem*",
++                "usr/lib/libz*",
++                "System/Library/Frameworks/**",
++                "System/Library/PrivateFrameworks/**",
++            ]
 +        # The SDK ships libxml2 twice: the real module map in usr/include/libxml
 +        # and an extern shim in usr/include/libxml2 that points back at it
 +        # through a symlink. Clang loads both and reports a module
@@ -254,7 +319,20 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -276,12 +395,29 @@
+@@ -262,7 +411,11 @@
+ 
+ _frameworks_tag = tag_class(
+     attrs = {
+-        "names": attr.string_list(mandatory = True),
++        "names": attr.string_list(),
++        "all": attr.bool(
++            default = False,
++            doc = "Include every framework of the SDK (a much larger sysroot).",
++        ),
+     },
+ )
+ 
+@@ -276,12 +429,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
@@ -288,7 +366,7 @@
      },
  )
  
-@@ -295,6 +431,7 @@
+@@ -295,6 +465,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,
