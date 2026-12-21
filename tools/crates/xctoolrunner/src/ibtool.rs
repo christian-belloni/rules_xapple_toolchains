@@ -438,11 +438,39 @@ struct LoweredView {
     subviews: Vec<usize>,
 }
 
+/// The canvas size ibtool lays the storyboard out on, from the `<device>` id
+/// and orientation. Unknown ids use Xcode's fallback canvas.
+fn device_screen_size(document: Node) -> Result<(f64, f64), String> {
+    let device = document
+        .descendants()
+        .find(|node| node.has_tag_name("device"));
+    let id = device.and_then(|device| device.attribute("id")).unwrap_or("");
+    let orientation = device
+        .and_then(|device| device.attribute("orientation"))
+        .unwrap_or("portrait");
+    let (width, height) = match id {
+        "retina4_7" => (375.0, 667.0),
+        "retina5_5" => (414.0, 736.0),
+        "retina5_9" => (375.0, 812.0),
+        "retina6_1" | "retina6_5" => (414.0, 896.0),
+        "retina6_7" => (430.0, 932.0),
+        "retina6_9" => (440.0, 956.0),
+        // Xcode's default canvas, also used for ids it does not know.
+        _ => (393.0, 852.0),
+    };
+    Ok(if orientation == "landscape" {
+        (height, width)
+    } else {
+        (width, height)
+    })
+}
+
 /// Lowers one view (and its subview tree) into `builder`.
 fn lower_view(
     builder: &mut ArchiveBuilder,
     view: Node,
     storyboard_image_names: &[String],
+    root_size: Option<(f64, f64)>,
 ) -> Result<LoweredView, String> {
     let class = match view.tag_name().name() {
         "view" => "UIView",
@@ -474,8 +502,23 @@ fn lower_view(
         .filter(|rect| rect.attribute("key") == Some("frame"))
         .map(parse_rect)
         .unwrap_or_default();
-    builder.prop_value(node, "UIBounds", rect_data(rect));
-    builder.prop_value(node, "UICenter", center_data(rect));
+    // ibtool encodes the root view of a view controller at the device's
+    // screen size (its center keeps the canvas origin), while any other view
+    // keeps its canvas rect.
+    match root_size {
+        Some((width, height)) => {
+            builder.prop_value(node, "UIBounds", double_struct(&[0.0, 0.0, width, height]));
+            builder.prop_value(
+                node,
+                "UICenter",
+                double_struct(&[width / 2.0 + rect.x, height / 2.0 + rect.y]),
+            );
+        }
+        None => {
+            builder.prop_value(node, "UIBounds", rect_data(rect));
+            builder.prop_value(node, "UICenter", center_data(rect));
+        }
+    }
 
     let subviews: Vec<Node> = child_named(view, "subviews")
         .map(|subviews| subviews.children().filter(|child| child.is_element()).collect())
@@ -485,7 +528,7 @@ fn lower_view(
         let subviews_slot = builder.node("NSMutableArray");
         builder.prop_value(subviews_slot, "NSInlinedValue", CoderValueKind::False);
         for subview in &subviews {
-            let lowered = lower_view(builder, *subview, storyboard_image_names)?;
+            let lowered = lower_view(builder, *subview, storyboard_image_names, None)?;
             subview_nodes.push(lowered.node);
             subview_nodes.extend(lowered.subviews);
         }
@@ -644,7 +687,7 @@ fn compile_storyboard_xml(xml: &str) -> Result<CompiledStoryboard, String> {
                 .ok_or_else(|| format!("view of {vc_id} has no id"))?;
 
             let view_nib_name = format!("{vc_id}-view-{view_id}");
-            let view_nib = lower_view_nib(&view, &image_names, &view_nib_name)?;
+            let view_nib = lower_view_nib(&view, &image_names, device_screen_size(storyboard.root())?)?;
             nibs.push((format!("{view_nib_name}.nib"), view_nib));
 
             let vc_nib_name = format!("UIViewController-{vc_id}");
@@ -723,7 +766,11 @@ fn lower_layout_guide(builder: &mut ArchiveBuilder, guide: Node) -> usize {
     node
 }
 
-fn lower_view_nib(view: &Node, image_names: &[String], _nib_name: &str) -> Result<NibArchive, String> {
+fn lower_view_nib(
+    view: &Node,
+    image_names: &[String],
+    root_size: (f64, f64),
+) -> Result<NibArchive, String> {
     let mut builder = ArchiveBuilder::default();
     let root = builder.node("NSObject");
 
@@ -734,7 +781,7 @@ fn lower_view_nib(view: &Node, image_names: &[String], _nib_name: &str) -> Resul
     let responder_id = builder.string("IBFirstResponder");
     builder.prop_ref(responder, "UIProxiedObjectIdentifier", responder_id);
 
-    let lowered = lower_view(&mut builder, *view, image_names)?;
+    let lowered = lower_view(&mut builder, *view, image_names, Some(root_size))?;
     let mut guides = Vec::new();
     for guide in view.children().filter(|child| child.has_tag_name("viewLayoutGuide")) {
         guides.push(lower_layout_guide(&mut builder, guide));
@@ -952,7 +999,7 @@ mod tests {
             .descendants()
             .find(|node| node.has_tag_name("view") && node.attribute("key") == Some("view"))
             .expect("view");
-        let archive = lower_view_nib(&view, &["splash".to_string()], "vc-1-view-v-1").expect("nib");
+        let archive = lower_view_nib(&view, &["splash".to_string()], (393.0, 852.0)).expect("nib");
         let graph = archive.canonical_graph_dump();
         assert!(graph.contains("#0 NSObject"), "{graph}");
         assert!(graph.contains("UINibTopLevelObjectsKey"), "{graph}");
@@ -1023,7 +1070,7 @@ mod tests {
             .descendants()
             .find(|node| node.has_tag_name("view"))
             .expect("view");
-        let err = lower_view_nib(&view, &[], "nib").unwrap_err();
+        let err = lower_view_nib(&view, &[], (393.0, 852.0)).unwrap_err();
         assert!(err.contains("missing"), "{err}");
     }
 
@@ -1042,7 +1089,7 @@ mod tests {
             .descendants()
             .find(|node| node.has_tag_name("view"))
             .expect("view");
-        let err = lower_view_nib(&view, &[], "nib").unwrap_err();
+        let err = lower_view_nib(&view, &[], (393.0, 852.0)).unwrap_err();
         assert!(err.contains("constraints"), "{err}");
     }
 }

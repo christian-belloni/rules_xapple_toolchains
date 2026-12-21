@@ -164,8 +164,8 @@ Next steps:
   layout guides, proxies, class swapper, outlet connections, `.storyboardc`
   and `Info.plist`) with object-graph parity against Xcode recorded by
   `tools/record_ibtool_expected.sh`. Other UIKit elements fail loudly.
-  Known gap: ibtool derives `UIBounds`/`UICenter` from the device canvas for
-  non-fullscreen frames, which is not reproduced.
+  `UIBounds`/`UICenter` follow ibtool: the root view is encoded at the
+  `<device>` screen size (orientation-aware), other views at their rect.
 - No `momc`/`metal`/`coremlc`, no `xcstringstool`.
 - Xcode-only tools are still dispatched through `xctoolrunner`: `momc`/`mapc`,
   `metal`/`metallib`, `coremlc`, `intentbuilderc`, `xcstrings`, `pngcrush`,
