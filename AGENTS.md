@@ -277,7 +277,8 @@ Constraints:
   toolchains (`@macos_sdk//sysroot:usr/lib/swift`).
 - `//tools:sdk_upload` uses rules_aws' hermetic AWS CLI and reads
   `//tools:s3_bucket`, `s3_endpoint`, `aws_profile`, `ca_bundle` flags. The
-  hermetic CLI uses its bundled CA store, not the macOS keychain.
+  hermetic CLI uses its bundled CA store, not the macOS keychain, so the
+  script derives a CA bundle from the keychains when none is configured.
 - Releases attach patched module archives and `overrides-archive.MODULE.bazel`
   for consumers (`rules_apple`, `rules_swift`, `apple_support`,
   `rules_python`, `llvm`).

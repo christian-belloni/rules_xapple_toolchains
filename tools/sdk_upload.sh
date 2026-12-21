@@ -36,11 +36,31 @@ fi
 if [[ -n "${AWS_PROFILE:-}" ]]; then
   export AWS_PROFILE
 fi
-# The hermetic AWS CLI does not read the macOS keychain; a PEM trust store has
-# to be passed explicitly for endpoints whose CA is only trusted by the OS.
+# The hermetic AWS CLI does not read the macOS keychain, so when no CA bundle
+# is configured derive one from the keychains: endpoints trusted by the system
+# then work like they do for other tools.
+ca_bundle_tmp=""
+if [[ -z "${AWS_CA_BUNDLE:-}" && "$(uname -s)" == "Darwin" ]] && command -v security >/dev/null 2>&1; then
+  ca_bundle_tmp=$(mktemp "${TMPDIR:-/tmp}/xapple-ca-bundle.XXXXXX")
+  for keychain in \
+    /System/Library/Keychains/SystemRootCertificates.keychain \
+    /Library/Keychains/System.keychain \
+    "$HOME"/Library/Keychains/login.keychain*; do
+    [[ -f "$keychain" ]] || continue
+    security find-certificate -a -p "$keychain" >>"$ca_bundle_tmp" 2>/dev/null || true
+  done
+  if [[ -s "$ca_bundle_tmp" ]]; then
+    export AWS_CA_BUNDLE="$ca_bundle_tmp"
+    echo "using a CA bundle derived from the macOS keychain" >&2
+  else
+    rm -f "$ca_bundle_tmp"
+    ca_bundle_tmp=""
+  fi
+fi
 if [[ -n "${AWS_CA_BUNDLE:-}" ]]; then
   export AWS_CA_BUNDLE
 fi
+trap 'if [[ -n "$ca_bundle_tmp" ]]; then rm -f "$ca_bundle_tmp"; fi' EXIT
 
 bucket="${S3_BUCKET:-}"
 file=""
