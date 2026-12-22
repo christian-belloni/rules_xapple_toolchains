@@ -110,14 +110,17 @@ class BinariesChangedTest(unittest.TestCase):
         self.commit("prebuilt")
         self.assertFalse(self.changed())
 
-    def test_prebuilt_tool_load_change_ignored(self):
+    def test_prebuilt_tool_change_ignored(self):
+        # Wiring-only files consume the binary, they do not build it.
         self.write(
             "tools/prebuilt_tools.bzl",
             'load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")\n'
             'load("@bazel_skylib//lib:paths.bzl", "paths")\n'
-            "TOOL = \"xctoolrunner\"\n",
+            "TOOL = \"xctoolrunner\"\n"
+            "if not TOOL:\n"
+            "    fail(\"missing tool\")\n",
         )
-        self.commit("load only")
+        self.commit("wiring only")
         self.assertFalse(self.changed())
 
     def test_unknown_previous_tag_rebuilds(self):

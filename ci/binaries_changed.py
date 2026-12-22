@@ -8,9 +8,9 @@ nothing that affects the compiled tool changed.
 import subprocess
 import sys
 
-# Per binary: the crate hub declared in MODULE.bazel, the inputs that change
-# the binary, and the files that only wire it into a toolchain (compared
-# without load statements).
+# Per binary: the crate hub declared in MODULE.bazel and the inputs that
+# change the binary. Wiring-only files such as tools/prebuilt_tools.bzl are
+# deliberately absent: they consume the binary, they do not build it.
 BINARIES = {
     "xctoolrunner": {
         "crate_hub": "xapple_crates",
@@ -19,9 +19,6 @@ BINARIES = {
             "tools/Cargo.toml",
             "tools/crates",
         ],
-        "load_insensitive": {
-            "tools/prebuilt_tools.bzl": None,
-        },
     },
 }
 
@@ -65,20 +62,6 @@ def _module_inputs(directory, revision, crate_hub):
     return "\n".join(blocks)
 
 
-def _without_loads(directory, revision, path, legacy=None):
-    for candidate in [path, legacy]:
-        if not candidate:
-            continue
-        result = _git(["show", f"{revision}:{candidate}"], directory)
-        if result.returncode == 0:
-            return "\n".join(
-                line
-                for line in result.stdout.decode().splitlines()
-                if not line.startswith("load(")
-            )
-    return None
-
-
 def changed(binary, previous, tag, directory=None):
     """Returns whether the binary's inputs changed between two revisions."""
     if binary not in BINARIES:
@@ -91,18 +74,11 @@ def changed(binary, previous, tag, directory=None):
         return True
 
     # `git diff --quiet` exits 0 when nothing changed and 1 otherwise.
-    load_insensitive = spec["load_insensitive"]
-    paths = [path for path in spec["paths"] if path not in load_insensitive]
     if (
-        _git(["diff", "--quiet", previous, tag, "--", *paths], directory).returncode
+        _git(["diff", "--quiet", previous, tag, "--", *spec["paths"]], directory).returncode
         != 0
     ):
         return True
-    for path, legacy in load_insensitive.items():
-        if _without_loads(directory, previous, path, legacy) != _without_loads(
-            directory, tag, path, legacy
-        ):
-            return True
 
     # Ignore the module version bump, but not other MODULE.bazel changes.
     return _module_inputs(directory, previous, spec["crate_hub"]) != _module_inputs(
