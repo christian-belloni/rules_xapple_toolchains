@@ -8,3 +8,11 @@ toolchain(
     toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
     visibility = ["//visibility:public"],
 )
+
+toolchain(
+    name = "test_darwin",
+    exec_compatible_with = ["@platforms//os:macos"],
+    toolchain = "//toolchains:test_toolchain",
+    toolchain_type = "@bazel_tools//tools/test:default_test_toolchain_type",
+    visibility = ["//visibility:public"],
+)
