@@ -81,14 +81,14 @@ toolchain_swift_root="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib
 if [[ -d "$toolchain_swift_root" ]]; then
   xcode_swift="$staging_dir/$sdk_name/usr/lib/xcode-swift"
   mkdir -p "$xcode_swift"
-  # Only the toolchain-only pieces: the SDK already ships the shims and the
-  # platform standard libraries, which are assembled beside these later.
-  for entry in host; do
-    [[ -e "$toolchain_swift_root/$entry" ]] || continue
-    cp -a -l "$toolchain_swift_root/$entry" "$xcode_swift/" 2>/dev/null || \
-      cp -a "$toolchain_swift_root/$entry" "$xcode_swift/"
-  done
-  if [[ -e "$toolchain_swift_root/clang" ]]; then
+  # The complete Xcode Swift resource directory (clang headers, shims, host
+  # runtime and platform modules): the importer sees exactly what a Mac build
+  # gives it.
+  cp -a -l "$toolchain_swift_root/." "$xcode_swift/" 2>/dev/null || \
+    cp -a "$toolchain_swift_root/." "$xcode_swift/"
+  if [[ -L "$xcode_swift/clang" ]]; then
+    # Resolve against the source tree: the staged copy's target is not there.
+    rm "$xcode_swift/clang"
     cp -RL "$toolchain_swift_root/clang" "$xcode_swift/clang"
   fi
   echo "Staged the Xcode Swift resource directory in $xcode_swift" >&2
@@ -114,7 +114,11 @@ fi
       --uid 0 --gid 0 --uname root --gname wheel \
       --exclude '*.DS_Store' \
       -cf - -T -
-) | gzip -9 > "$output"
+) | if [[ "$output" == *.zst ]]; then
+  zstd -T0 -12 -q > "$output"
+else
+  gzip -9 > "$output"
+fi
 
 sha256=$(shasum -a 256 "$output" | cut -d' ' -f1)
 

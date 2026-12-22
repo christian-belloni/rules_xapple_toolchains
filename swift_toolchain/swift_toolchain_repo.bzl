@@ -277,10 +277,12 @@ fi
             for platform in ["iphoneos", "macosx"]:
                 platform_dir = rctx.path("usr/lib/swift/" + platform)
                 if platform_dir.exists:
+                    # The Xcode resource directory wins; the SDK only fills
+                    # in what it lacks.
                     rctx.execute([
                         "bash",
                         "-c",
-                        "mkdir -p 'usr/lib/swift/xcode/{p}' && cp -a -l '{src}/.' 'usr/lib/swift/xcode/{p}/' || cp -a '{src}/.' 'usr/lib/swift/xcode/{p}/'".format(p = platform, src = platform_dir),
+                        "mkdir -p 'usr/lib/swift/xcode/{p}' && cp -a -n -l '{src}/.' 'usr/lib/swift/xcode/{p}/' || cp -a -n '{src}/.' 'usr/lib/swift/xcode/{p}/'".format(p = platform, src = platform_dir),
                     ])
 
     # The compiler's RUNPATH includes usr/lib/swift/linux: stage the C++
