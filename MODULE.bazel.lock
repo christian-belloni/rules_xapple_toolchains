@@ -258,7 +258,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "6vLvMTSQOBlxIg7YG2alH8twpSWeeMU66g1RZWqt8lQ=",
-        "usagesDigest": "f6cILfnoPHworXsWiDeALHjZXGT8fcFMROurY/8JvOs=",
+        "usagesDigest": "UQ5N+Ki85hKXKxjX/Ixt1Tx9U3PzklBOJzLn+bZGiiI=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -266,7 +266,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.0.24",
+              "version": "0.0.25",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -311,7 +311,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "vQX/wQZsXER4dwHhriBT9Z8S7yuibXOokCqHmSlFAl8=",
+        "usagesDigest": "wrBSBNR8iej8c+D1ws+W3oOCoTncKfgkUMofAilomME=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"
