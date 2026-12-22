@@ -28,5 +28,7 @@ register_toolchains(
     "@rules_xapple_toolchains//swift_toolchain:macos_swift",
     "@rules_xapple_toolchains//swift_toolchain:ios_swift_darwin",
     "@rules_xapple_toolchains//swift_toolchain:macos_swift_darwin",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift_x86_64",
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift_x86_64",
     "@rules_xapple_toolchains//toolchains/test:all",
 )
