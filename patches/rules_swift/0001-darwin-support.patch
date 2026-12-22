@@ -1,9 +1,10 @@
 --- a/swift/toolchains/swift_toolchain.bzl
 +++ b/swift/toolchains/swift_toolchain.bzl
-@@ -751,6 +751,30 @@
+@@ -750,6 +750,30 @@
+     target_triple = target_triples.normalize_for_swift(
          target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or target_system_name),
      )
- 
++
 +    # Darwin targets need an explicit deployment target on the triple: the CC
 +    # toolchain triple carries no OS version, and Swift rejects the implied
 +    # minimum (e.g. macOS 10.9). The --*_minimum_os flag wins over the
@@ -16,7 +17,7 @@
 +            "macos": "macos_minimum_os_flag",
 +        }[ctx.attr.os]
 +        flag_value = getattr(ctx.fragments.apple, flag_name, None)
-+        if flag_value != None:
++        if flag_value != None and str(flag_value):
 +            minimum_os_version = str(flag_value)
 +    if minimum_os_version and ctx.attr.os in ("ios", "macos"):
 +        os_name = target_triples.unversioned_os(target_triple)
@@ -27,10 +28,9 @@
 +                os = os_name + minimum_os_version,
 +                vendor = target_triple.vendor,
 +            )
-+
+ 
      if ctx.attr.os != "windows" and "clang" not in cc_toolchain.compiler and "llvm" not in cc_toolchain.compiler:
          fail("Swift requires the configured CC toolchain use clang. " +
-              "Either use the locally installed LLVM by setting `CC=clang` in your environment " +
 @@ -808,6 +832,27 @@
              ctx.attr.linkopts,
              ctx.files.linker_inputs,
@@ -68,3 +68,62 @@
      toolchains = use_cc_toolchain(),
      implementation = _swift_toolchain_impl,
  )
+--- a/swift/toolchains/xcode_swift_toolchain.bzl
++++ b/swift/toolchains/xcode_swift_toolchain.bzl
+@@ -826,12 +826,45 @@
+     cpp_fragment = ctx.fragments.cpp
+     apple_toolchain = apple_common.apple_toolchain()
+     cc_toolchain = find_cc_toolchain(ctx)
++    xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
+ 
++    target_system_name = ctx.var.get("CC_TARGET_TRIPLE") or cc_toolchain.target_gnu_system_name
++    if not target_system_name:
++        # Hermetic cc toolchains (e.g. hermetic-llvm) do not set the legacy
++        # GNU system name. Derive the triple from the Apple fragments instead.
++        platform = ctx.fragments.apple.single_arch_platform
++        os_name = {
++            "AppleTVOS": "tvos",
++            "AppleTVSimulator": "tvos",
++            "iPhoneOS": "ios",
++            "iPhoneSimulator": "ios",
++            "MacOSX": "macos",
++            "WatchOS": "watchos",
++            "WatchSimulator": "watchos",
++            "XROS": "xros",
++            "XRSimulator": "xros",
++        }.get(platform.name_in_plist, platform.name_in_plist.lower())
++        platform_type = {
++            "AppleTVOS": apple_common.platform_type.tvos,
++            "AppleTVSimulator": apple_common.platform_type.tvos,
++            "iPhoneOS": apple_common.platform_type.ios,
++            "iPhoneSimulator": apple_common.platform_type.ios,
++            "MacOSX": apple_common.platform_type.macos,
++            "WatchOS": apple_common.platform_type.watchos,
++            "WatchSimulator": apple_common.platform_type.watchos,
++        }.get(platform.name_in_plist)
++        target_system_name = "{}-apple-{}".format(
++            ctx.fragments.apple.single_arch_cpu,
++            os_name,
++        )
++        print("XAPPLE DEBUG", platform.name_in_plist, platform_type, xcode_config.minimum_os_for_platform_type(platform_type) if platform_type else "no-type")
++        if platform_type:
++            minimum_os = xcode_config.minimum_os_for_platform_type(platform_type)
++            if minimum_os:
++                target_system_name += str(minimum_os)
+     target_triple = target_triples.normalize_for_swift(
+-        target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or cc_toolchain.target_gnu_system_name),
++        target_triples.parse(target_system_name),
+     )
+-
+-    xcode_config = ctx.attr._xcode_config[apple_common.XcodeVersionConfig]
+ 
+     swiftcopts = []
+ 
+@@ -1215,6 +1248,7 @@
+     doc = "Represents a Swift compiler toolchain provided by Xcode.",
+     toolchains = use_cc_toolchain(),
+     fragments = [
++        "apple",
+         "cpp",
+         "objc",
+     ],

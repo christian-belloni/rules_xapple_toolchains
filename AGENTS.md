@@ -227,6 +227,10 @@ Wiring:
   under `<swift>/usr/lib/swift/{iphoneos,macosx}` (the compiler's resource
   directory). iPhoneOS comes from `XAPPLE_IPHONEOS_SDK_URL`/`_SHA256`; macOS
   from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode.
+- The Darwin Swift compiler itself comes from swift.org's macOS `.pkg`
+  (pinned by sha256, expanded with `pkgutil`), not from the host Xcode: the
+  `swift_toolchain_repo` instance for `swift_darwin_aarch64` is archive-only
+  and fails loudly when no archive is configured.
 - `patches/rules_swift/0001-darwin-support.patch` - for `os` macos/ios:
   emits Darwin linkopts instead of the Linux/ELF ones (`-lstdc++`, `-lrt`,
   `swiftrt.o`, `-static-libgcc`, GNU ld flags), points `-L` at the staged

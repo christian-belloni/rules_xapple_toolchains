@@ -27,7 +27,10 @@ filegroup(
             "usr/lib/swift/linux/**",
             "usr/lib/swift/macosx/**",
             "usr/lib/swift/clang/**",
+            # Runtime libraries of the Darwin swift-driver (llbuild, ...).
+            "usr/lib/swift/pm/**",
             "usr/lib/swift/shims/**",
+            "usr/lib/*.dylib",
             "usr/lib/clang/**/include/**",
         ],
         allow_empty = True,

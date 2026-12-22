@@ -16,6 +16,21 @@ swift_tools(
     swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
 )
 
+# The same toolchain staged from Xcode (or a packaged Darwin archive), for
+# Mac-host builds.
+swift_tools(
+    name = "darwin_swift_tools",
+    additional_inputs = [":essentials_darwin"],
+    swift_autolink_extract = "@swift_darwin_aarch64//:swift_autolink_extract",
+    swift_driver = "@swift_darwin_aarch64//:swiftc",
+    swift_symbolgraph_extract = "@swift_darwin_aarch64//:swift_symbolgraph_extract",
+)
+
+filegroup(
+    name = "essentials_darwin",
+    srcs = ["@swift_darwin_aarch64//:essentials"],
+)
+
 filegroup(
     name = "swiftc",
     srcs = ["@swift_linux_aarch64//:swiftc"],
@@ -98,6 +113,46 @@ toolchain(
     exec_compatible_with = ["@platforms//os:linux"],
     target_compatible_with = ["@platforms//os:macos"],
     toolchain = ":macos_swift_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+# Mac-host variants: same targets, the Xcode-provided (or packaged) Darwin
+# compiler. The archive is required; without one the toolchain fails loudly.
+swift_toolchain(
+    name = "ios_swift_toolchain_darwin",
+    arch = "aarch64",
+    linker_inputs = ["@swift_darwin_aarch64//:ios_runtime"],
+    minimum_os_version = "18.0",
+    os = "ios",
+    parsed_version = "6.4.2",
+    swift_tools = ":darwin_swift_tools",
+    version_file = ":swift_version_file",
+)
+
+toolchain(
+    name = "ios_swift_darwin",
+    exec_compatible_with = ["@platforms//os:macos"],
+    target_compatible_with = ["@platforms//os:ios"],
+    toolchain = ":ios_swift_toolchain_darwin",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+swift_toolchain(
+    name = "macos_swift_toolchain_darwin",
+    arch = "aarch64",
+    linker_inputs = ["@swift_darwin_aarch64//:macos_runtime"],
+    minimum_os_version = "14.0",
+    os = "macos",
+    parsed_version = "6.4.2",
+    swift_tools = ":darwin_swift_tools",
+    version_file = ":swift_version_file",
+)
+
+toolchain(
+    name = "macos_swift_darwin",
+    exec_compatible_with = ["@platforms//os:macos"],
+    target_compatible_with = ["@platforms//os:macos"],
+    toolchain = ":macos_swift_toolchain_darwin",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )
 

@@ -21,6 +21,10 @@ include("//:overrides.MODULE.bazel")
 toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
 toolchain.exec(arch = "aarch64", os = "linux")
 toolchain.exec(arch = "x86_64", os = "linux")
+# Mac hosts: without a Darwin exec toolchain Bazel silently falls back to the
+# local Xcode cc toolchain. Scoped to aarch64 until the x86_64 Darwin prebuilt
+# is confirmed to exist.
+toolchain.exec(arch = "aarch64", os = "macos")
 toolchain.target(arch = "aarch64", os = "linux")
 toolchain.target(arch = "aarch64", os = "ios")
 toolchain.target(arch = "x86_64", os = "linux")
@@ -43,6 +47,8 @@ register_toolchains("//toolchains/mac_tools/linux:all")
 register_toolchains("//toolchains/mac_tools/darwin:all")
 register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//swift_toolchain:macos_swift")
+register_toolchains("//swift_toolchain:ios_swift_darwin")
+register_toolchains("//swift_toolchain:macos_swift_darwin")
 register_toolchains("//toolchains/test:all")
 
 # Rust tools in //tools, built hermetically with rules_rs.
@@ -118,6 +124,17 @@ swift_toolchain_repo(
     # The macOS SDK hermetic-llvm already materializes: staged once, read by
     # both the toolchain and the Swift standard library.
     macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
+)
+
+# Darwin Swift toolchain for Mac-host builds: swift.org's macOS package for
+# the same release as the Linux compiler below (the host Xcode toolchain is
+# never used). Expanded with pkgutil on macOS.
+swift_toolchain_repo(
+    name = "swift_darwin_aarch64",
+    build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
+    sha256 = "0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736",
+    urls = ["https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg"],
 )
 
 # The iPhoneOS SDK repository is produced by the llvm osx extension (from

@@ -1,10 +1,10 @@
-"""Linux Swift toolchain with the Darwin standard libraries staged in.
+"""Swift toolchain with the Darwin standard libraries staged in.
 
 rules_swift derives the compiler resource directory from the Swift driver
-(`<root>/usr/lib/swift`). The Linux toolchain only ships `host` and `linux`
+(`<root>/usr/lib/swift`). A Linux toolchain only ships `host` and `linux`
 there, so a Darwin target cannot find its standard library. This rule
-downloads the Linux toolchain and stages the Darwin standard libraries next
-to it under Swift's platform directory names:
+acquires a Swift toolchain and stages the Darwin standard libraries next to
+it under Swift's platform directory names:
 
 - `iphoneos` from the iPhoneOS SDK archive (`XAPPLE_IPHONEOS_SDK_URL` /
   `XAPPLE_IPHONEOS_SDK_SHA256`).
@@ -12,7 +12,35 @@ to it under Swift's platform directory names:
   (`macos_sdk`, e.g. `@macos_sdk//sysroot`), so the SDK is configured and
   extracted once. Without it, the archive (`XAPPLE_MACOS_SDK_URL` /
   `XAPPLE_MACOS_SDK_SHA256`) or the host Xcode is used.
+
+The toolchain itself comes from `urls`/`sha256` (e.g. the Linux Swift release,
+or swift.org's macOS `.pkg`). Without an archive the targets fail with an
+actionable message: the host Xcode toolchain is never used.
 """
+
+def _extract_pkg(rctx, url, sha256):
+    """Expands an Apple .pkg and keeps its installed payload tree."""
+    if not rctx.os.name.startswith("mac os"):
+        fail("extracting a .pkg Swift toolchain requires macOS (pkgutil)")
+    rctx.download(url = url, sha256 = sha256, output = "swift.pkg")
+    result = rctx.execute(["/usr/sbin/pkgutil", "--expand-full", "swift.pkg", "installed"])
+    if result.return_code != 0:
+        fail("expanding the Swift toolchain package failed: %s" % result.stderr)
+    # The payload contains the installed tree (usr/bin, usr/lib, ...).
+    find_usr = rctx.execute([
+        "bash",
+        "-c",
+        "find installed -maxdepth 4 -type d -name usr | head -1",
+    ])
+    usr = find_usr.stdout.strip()
+    if not usr:
+        fail("no usr/ payload found in the Swift toolchain package")
+    root = usr.rsplit("/", 1)[0]
+    rctx.execute([
+        "bash",
+        "-c",
+        "cp -a '{root}/.' . && rm -rf installed swift.pkg".format(root = root),
+    ])
 
 def _stage_sdk_from_archive(rctx, env_prefix, platform_dir):
     url = rctx.os.environ.get(env_prefix + "_URL", "")
@@ -48,7 +76,10 @@ def _stage_from_sdk(rctx, sdk, platform_dir):
     rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
     for entry in sdk_swift.readdir():
         name = entry if type(entry) == "string" else entry.basename
-        rctx.symlink(sdk_swift.get_child(name), "usr/lib/swift/" + platform_dir + "/" + name)
+        target = "usr/lib/swift/" + platform_dir + "/" + name
+        if rctx.path(target).exists:
+            continue
+        rctx.symlink(sdk_swift.get_child(name), target)
     return True
 
 def _stage_host_macos_stdlib(rctx):
@@ -100,18 +131,51 @@ def _stage_host_macos_toolchain_extras(rctx):
                     if not rctx.path("usr/lib/swift/macosx/" + name).exists:
                         rctx.symlink(toolchain_swift.get_child(name), "usr/lib/swift/macosx/" + name)
 
-def _swift_toolchain_repo_impl(rctx):
-    rctx.download_and_extract(
-        url = rctx.attr.urls[0],
-        sha256 = rctx.attr.sha256,
-        strip_prefix = rctx.attr.strip_prefix,
+def _stage_missing_toolchain(rctx):
+    """Creates failing stubs; the real toolchain must come from an archive."""
+    message = (
+        "no Darwin Swift toolchain configured: set XAPPLE_SWIFT_DARWIN_URL " +
+        "and XAPPLE_SWIFT_DARWIN_SHA256, or pass urls/sha256 to " +
+        "swift_toolchain_repo. The host Xcode toolchain is never used."
     )
-    rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
+    for name in ["swiftc", "swift-autolink-extract", "swift-symbolgraph-extract"]:
+        rctx.file(
+            "usr/bin/" + name,
+            "#!/bin/sh\necho '%s' >&2\nexit 1\n" % message,
+            executable = True,
+        )
+    rctx.file("usr/lib/swift/shims/module.modulemap", "")
 
-    # usr/lib/swift/clang is a directory symlink to usr/lib/clang/<version>,
-    # and globs do not follow directory symlinks: replace it with a real
-    # directory so the clang resource headers (stdarg.h, ...) can be staged.
-    rctx.execute(["bash", "-c", """
+def _swift_toolchain_repo_impl(rctx):
+    urls = rctx.attr.urls
+    sha256 = rctx.attr.sha256
+    strip_prefix = rctx.attr.strip_prefix
+
+    archive_type = rctx.attr.type
+    if urls and not archive_type:
+        archive_type = "pkg" if urls[0].split("?")[0].endswith(".pkg") else "tar.gz"
+
+    if urls:
+        if archive_type == "pkg":
+            # swift.org publishes the macOS toolchain as a .pkg (xar + cpio).
+            # Other hosts cannot expand it - and never select the Darwin
+            # toolchains - so do not download it there.
+            if rctx.os.name.startswith("mac os"):
+                _extract_pkg(rctx, urls[0], sha256)
+            else:
+                _stage_missing_toolchain(rctx)
+        else:
+            rctx.download_and_extract(
+                url = urls[0],
+                sha256 = sha256,
+                strip_prefix = strip_prefix,
+            )
+        rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
+
+        # usr/lib/swift/clang is a directory symlink to usr/lib/clang/<version>,
+        # and globs do not follow directory symlinks: replace it with a real
+        # directory so the clang resource headers (stdarg.h, ...) can be staged.
+        rctx.execute(["bash", "-c", """
 if [ -L usr/lib/swift/clang ]; then
   cp -RL usr/lib/swift/clang usr/lib/swift/clang.real
   rm usr/lib/swift/clang
@@ -119,20 +183,32 @@ if [ -L usr/lib/swift/clang ]; then
 fi
 """])
 
-    # Keep the repository usable for Linux-only builds when no SDK is
-    # configured.
-    if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos"):
-        # rules_swift refers to the platform as "ios"; the compiler uses
-        # "iphoneos". Expose both names.
-        rctx.symlink("iphoneos", "usr/lib/swift/ios")
+        # Keep the repository usable for Linux-only builds when no SDK is
+        # configured.
+        if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos"):
+            # rules_swift refers to the platform as "ios"; the compiler uses
+            # "iphoneos". Expose both names.
+            rctx.symlink("iphoneos", "usr/lib/swift/ios")
 
-    if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx"):
-        # The SDK does not ship the toolchain-only resources (legacy layouts,
-        # back-deployment libraries); merge them from the host when there is
-        # one.
-        _stage_host_macos_toolchain_extras(rctx)
-    elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
-        _stage_host_macos_stdlib(rctx)
+        if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx"):
+            # The SDK does not ship the toolchain-only resources (legacy
+            # layouts, back-deployment libraries); merge them from the host
+            # when there is one.
+            _stage_host_macos_toolchain_extras(rctx)
+        elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
+            _stage_host_macos_stdlib(rctx)
+    else:
+        _stage_missing_toolchain(rctx)
+        rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
+
+    # Darwin toolchains do not ship swift-autolink-extract (it is only used
+    # for ELF autolinking), but rules_swift requires a label for it.
+    if not rctx.path("usr/bin/swift-autolink-extract").exists:
+        rctx.file(
+            "usr/bin/swift-autolink-extract",
+            "#!/bin/sh\necho 'swift-autolink-extract is not used on Darwin' >&2\nexit 1\n",
+            executable = True,
+        )
 
 swift_toolchain_repo = repository_rule(
     implementation = _swift_toolchain_repo_impl,
@@ -142,9 +218,12 @@ swift_toolchain_repo = repository_rule(
             doc = "The Swift standard library directory of the macOS SDK " +
                   "repository (e.g. @macos_sdk//sysroot:usr/lib/swift).",
         ),
-        "sha256": attr.string(mandatory = True),
-        "strip_prefix": attr.string(mandatory = True),
-        "urls": attr.string_list(mandatory = True),
+        "sha256": attr.string(),
+        "strip_prefix": attr.string(),
+        "type": attr.string(
+            doc = "Archive type; inferred from the URL (.pkg or tar.gz) when empty.",
+        ),
+        "urls": attr.string_list(),
     },
     environ = [
         "DEVELOPER_DIR",
@@ -153,5 +232,5 @@ swift_toolchain_repo = repository_rule(
         "XAPPLE_MACOS_SDK_SHA256",
         "XAPPLE_MACOS_SDK_URL",
     ],
-    doc = "Downloads the Linux Swift toolchain and stages the Darwin stdlibs.",
+    doc = "A Swift toolchain with the Darwin standard libraries staged in.",
 )
