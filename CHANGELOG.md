@@ -2,6 +2,12 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.25
+- Swift toolchains carry explicit execution CPU constraints, and x86_64 Linux
+  hosts get their own Swift compiler and C++ runtime. Previously an x86_64
+  remote worker selected the aarch64 Swift compiler and failed with
+  "Exec format error".
+
 ## 0.0.24
 - Hermetic Mac-host builds: `--config=hermetic-macos` / `--config=hermetic-ios`
   (from `bazelrc.fragment`) disable host Xcode metadata and tools, require

@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.0.24",
+    version = "0.0.25",
     # The public API is declared in docs/api-stability.md. Bump only for
     # breaking changes that cannot be expressed as a version change.
     compatibility_level = 1,
@@ -52,6 +52,8 @@ register_toolchains("//swift_toolchain:ios_swift")
 register_toolchains("//swift_toolchain:macos_swift")
 register_toolchains("//swift_toolchain:ios_swift_darwin")
 register_toolchains("//swift_toolchain:macos_swift_darwin")
+register_toolchains("//swift_toolchain:ios_swift_x86_64")
+register_toolchains("//swift_toolchain:macos_swift_x86_64")
 register_toolchains("//toolchains/test:all")
 
 # Rust tools in //tools, built hermetically with rules_rs.
@@ -69,7 +71,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.0.24",
+    version = "0.0.25",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {
@@ -144,6 +146,28 @@ cxx_runtime(
     ],
 )
 
+cxx_runtime(
+    name = "xapple_cxx_runtime_x86_64",
+    sha256s = [
+        "7f73898296df2842701361260233d9938c7d3b4a8bbdf358db315ad7f156f193",
+        "59e8527dfd14473393960bfb7c69566f1ad9d576423421dcb8b8dcdbb3e7fca1",
+        "37f8c86a04ede6f07344b78c1d8f49c5af06ceafd74f92f35e9db9275bef9ea4",
+        "6bbdae98df0b6ecaa52f552a6c09669f9b36421fa7f1062b364b08eef4caf82d",
+        "b67a6df2bdab61d273eabebd208bb6a3fb12618a390a067e1ee305a409ff03d9",
+        "43c6f2ea80e8042f0635ba60e1d0aae78e83a07388ac6258befc938d492379a0",
+        "376249c8de139568221dbb242318cc8cb8f02299e3a62b7432948e1754fbddf9",
+    ],
+    urls = [
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/gcc-14/libgcc-s1_14.2.0-4ubuntu2%7e24.04.2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/n/ncurses/libncurses6_6.4%2b20240113-1ubuntu2.2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/s/sqlite3/libsqlite3-0_3.45.1-1ubuntu2.12_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/g/gcc-14/libstdc%2b%2b6_14.2.0-4ubuntu2%7e24.04.2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/n/ncurses/libtinfo6_6.4%2b20240113-1ubuntu2.2_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/u/util-linux/libuuid1_2.39.3-9ubuntu6.7_amd64.deb",
+        "http://archive.ubuntu.com/ubuntu/pool/main/z/zlib/zlib1g_1.3.dfsg-3.1ubuntu2.3_amd64.deb",
+    ],
+)
+
 swift_toolchain_repo(
     name = "swift_linux_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
@@ -151,6 +175,16 @@ swift_toolchain_repo(
     sha256 = "307772afcc0b9501faa4797eb4197076facf5768593a0d8d2b83615c95b0040e",
     strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04-aarch64",
     urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404-aarch64/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04-aarch64.tar.gz"],
+)
+
+# x86_64 Linux hosts (e.g. x86_64 remote workers).
+swift_toolchain_repo(
+    name = "swift_linux_x86_64",
+    build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    runtime_libs = "@xapple_cxx_runtime_x86_64//:libs.tar.gz",
+    sha256 = "2e9ebec040ad459dd89a6d093a02d8314939135104850fae4d5c0f174fb3ba8c",
+    strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04",
+    urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz"],
     # The macOS SDK hermetic-llvm already materializes: staged once, read by
     # both the toolchain and the Swift standard library.
     macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",

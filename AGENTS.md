@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.24`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.25`.
 
 Known gaps:
 
@@ -273,8 +273,10 @@ Constraints:
   when set, else `minimum_os_version` on the `swift_toolchain` (18.0 iOS,
   14.0 macOS).
 
-## Recent additions (0.0.14 - 0.0.24)
+## Recent additions (0.0.14 - 0.0.25)
 
+- Swift toolchains are CPU-constrained per execution host; x86_64 Linux hosts
+  have their own Swift compiler and C++ runtime.
 - `--config=hermetic-macos` / `--config=hermetic-ios` build without host
   Xcode metadata or tools; the Darwin Swift toolchain comes from swift.org's
   pinned macOS package.

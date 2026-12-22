@@ -16,6 +16,20 @@ swift_tools(
     swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
 )
 
+# The same Linux compiler for x86_64 execution hosts.
+swift_tools(
+    name = "linux_swift_tools_x86_64",
+    additional_inputs = [":essentials_x86_64"],
+    swift_autolink_extract = "@swift_linux_x86_64//:swift_autolink_extract",
+    swift_driver = "@swift_linux_x86_64//:swiftc",
+    swift_symbolgraph_extract = "@swift_linux_x86_64//:swift_symbolgraph_extract",
+)
+
+filegroup(
+    name = "essentials_x86_64",
+    srcs = ["@swift_linux_x86_64//:essentials"],
+)
+
 # The same toolchain staged from Xcode (or a packaged Darwin archive), for
 # Mac-host builds.
 swift_tools(
@@ -91,7 +105,10 @@ swift_toolchain(
 
 toolchain(
     name = "ios_swift",
-    exec_compatible_with = ["@platforms//os:linux"],
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
     target_compatible_with = ["@platforms//os:ios"],
     toolchain = ":ios_swift_toolchain",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
@@ -110,9 +127,57 @@ swift_toolchain(
 
 toolchain(
     name = "macos_swift",
-    exec_compatible_with = ["@platforms//os:linux"],
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
     toolchain = ":macos_swift_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+# x86_64 Linux hosts: the same targets with the x86_64 Swift compiler.
+swift_toolchain(
+    name = "ios_swift_toolchain_x86_64",
+    arch = "aarch64",
+    linker_inputs = ["@swift_linux_x86_64//:ios_runtime"],
+    minimum_os_version = "18.0",
+    os = "ios",
+    parsed_version = "6.4.2",
+    swift_tools = ":linux_swift_tools_x86_64",
+    version_file = ":swift_version_file",
+)
+
+toolchain(
+    name = "ios_swift_x86_64",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = ["@platforms//os:ios"],
+    toolchain = ":ios_swift_toolchain_x86_64",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+swift_toolchain(
+    name = "macos_swift_toolchain_x86_64",
+    arch = "aarch64",
+    linker_inputs = ["@swift_linux_x86_64//:macos_runtime"],
+    minimum_os_version = "14.0",
+    os = "macos",
+    parsed_version = "6.4.2",
+    swift_tools = ":linux_swift_tools_x86_64",
+    version_file = ":swift_version_file",
+)
+
+toolchain(
+    name = "macos_swift_x86_64",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = ["@platforms//os:macos"],
+    toolchain = ":macos_swift_toolchain_x86_64",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )
 
@@ -131,7 +196,10 @@ swift_toolchain(
 
 toolchain(
     name = "ios_swift_darwin",
-    exec_compatible_with = ["@platforms//os:macos"],
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+    ],
     target_compatible_with = ["@platforms//os:ios"],
     toolchain = ":ios_swift_toolchain_darwin",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
@@ -150,7 +218,10 @@ swift_toolchain(
 
 toolchain(
     name = "macos_swift_darwin",
-    exec_compatible_with = ["@platforms//os:macos"],
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+    ],
     target_compatible_with = ["@platforms//os:macos"],
     toolchain = ":macos_swift_toolchain_darwin",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
