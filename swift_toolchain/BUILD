@@ -12,7 +12,6 @@ swift_tools(
     name = "linux_swift_tools_ios",
     additional_inputs = [
         ":essentials",
-        "@ios_sdk_for_swift//:sysroot",
     ],
     swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
     swift_driver = "@swift_linux_aarch64//:swiftc",
@@ -23,7 +22,6 @@ swift_tools(
     name = "linux_swift_tools_macos",
     additional_inputs = [
         ":essentials",
-        "@macos_sdk_for_swift//:sysroot",
     ],
     swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
     swift_driver = "@swift_linux_aarch64//:swiftc",
@@ -35,7 +33,6 @@ swift_tools(
     name = "linux_swift_tools_ios_x86_64",
     additional_inputs = [
         ":essentials_x86_64",
-        "@ios_sdk_for_swift//:sysroot",
     ],
     swift_autolink_extract = "@swift_linux_x86_64//:swift_autolink_extract",
     swift_driver = "@swift_linux_x86_64//:swiftc",
@@ -46,7 +43,6 @@ swift_tools(
     name = "linux_swift_tools_macos_x86_64",
     additional_inputs = [
         ":essentials_x86_64",
-        "@macos_sdk_for_swift//:sysroot",
     ],
     swift_autolink_extract = "@swift_linux_x86_64//:swift_autolink_extract",
     swift_driver = "@swift_linux_x86_64//:swiftc",
