@@ -2,6 +2,24 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.26
+- Hermetic Mac-host builds: Darwin-exec Swift toolchains for macOS and iOS
+  device from swift.org's pinned macOS package (never the host Xcode), an
+  explicit `xcode_config`, and `--config=hermetic-macos` / `-ios` (see the
+  README).
+- x86_64 Linux Swift toolchains (compiler and C++ runtime) and explicit CPU
+  constraints on every Swift toolchain.
+- The Linux Swift compiler gets its C++ runtime (pinned Ubuntu debs) as
+  declared action inputs.
+- `sdk_upload` passes a CA bundle to the hermetic AWS CLI
+  (`//tools:ca_bundle`), derived from the macOS keychain when unset.
+- `SDKSettings.json` is staged in the SDK repositories (Darwin module maps
+  need it) and `Combine` is in the default frameworks.
+- Remote configs keep the Swift module cache in the worker's TMPDIR and lift
+  the action stderr cap.
+- Docs: `AGENTS.md` replaces `docs/HANDOFF.md`, plus an API stability policy
+  and a 0.1.0 readiness review.
+
 ## 0.0.25
 - Swift toolchains carry explicit execution CPU constraints, and x86_64 Linux
   hosts get their own Swift compiler and C++ runtime. Previously an x86_64
