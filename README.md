@@ -29,16 +29,19 @@ Bazel at a release archive or a checkout:
 
 ```starlark
 # MODULE.bazel
-bazel_dep(name = "rules_xapple_toolchains", version = "0.0.10")
+bazel_dep(name = "rules_xapple_toolchains", version = "<version>")
 
 archive_override(
     module_name = "rules_xapple_toolchains",
-    urls = ["https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/v0.0.10/rules_xapple_toolchains-0.0.10.tar.gz"],
+    urls = ["https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/v<version>/rules_xapple_toolchains-<version>.tar.gz"],
     integrity = "sha256-...",
 )
 # or, for a local checkout:
 # local_path_override(module_name = "rules_xapple_toolchains", path = "/path/to/rules_xapple_toolchains")
 ```
+
+Each GitHub release's notes contain the exact snippet (with the version and
+integrity filled in) for the current release.
 
 Bazel only honors version overrides from the root module, and only applies
 patches stored in your main repository, so your workspace has to vendor both.
@@ -241,6 +244,22 @@ does that inside `--config=hermetic`. A root module can also `override_repo`
 the generated `local_config_xcode` repository, but that is an explicit
 MODULE edit as well.
 
+## API stability and support
+
+The public API is defined in [docs/api-stability.md](docs/api-stability.md).
+From 0.1.0 the module sets `compatibility_level = 1` and follows the
+versioning and deprecation policy described there: patch releases are fixes
+and additions, minor releases may break the 0.x API (announced in
+`CHANGELOG.md`), and everything not listed as stable is internal.
+
+| | Supported |
+| --- | --- |
+| Execution hosts | Linux aarch64/x86_64 (remote execution via actiond or NativeLink); macOS aarch64 for local builds |
+| Bazel | 9.4.0 (see `.bazelversion`); bzlmod required |
+| Targets | macOS arm64 and iOS device arm64 (tested); macOS x86_64 is declared but untested |
+| Apple inputs | SDK archives produced from Xcode; Swift 6.4.2 from swift.org |
+| Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; code signing |
+
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
@@ -261,19 +280,21 @@ Patches are applied with `single_version_override` and are listed in
 
 | Module | Patch | Why |
 | --- | --- | --- |
-| `llvm` | `patches/llvm/0001-resource-directory-placeholder.patch` | actiond drops empty tree artifacts; stage a marker in the macOS resource directory |
-| `llvm` | `0002-ios-device-support.patch` | iOS/Darwin target platform, iPhoneOS SDK repository and toolchain arguments |
+| `llvm` | `0001-resource-directory-placeholder.patch` | actiond drops empty tree artifacts; stage a marker in the macOS resource directory |
+| `llvm` | `0002-ios-device-support.patch` | iOS/Darwin target platform, iPhoneOS SDK repository, toolchain arguments, SDK include/exclude lists |
 | `apple_support` | `0001-drop-requires-darwin.patch` | hermetic Apple tools don't need a Darwin execution platform |
-| `rules_apple` | `0007-remote-unsigned-bundling.patch` | unsigned device bundles may be built remotely |
 | `rules_apple` | `0001-linux-execution.patch` | public toolchain types, move macOS exec constraints to toolchain declarations |
 | `rules_apple` | `0002-linux-cc-toolchain-forwarder.patch` | the default cc toolchain forwarder is not macOS-only |
 | `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes plists with `plistlib`, falling back to `plutil` |
 | `rules_apple` | `0004-cpp-link-for-objc-executable.patch` | link through C++ variables; hermetic-llvm has no library expansion for `objc-executable` |
 | `rules_apple` | `0005-bundletool-writable-tree.patch` | reuse a pre-created read-only output tree instead of removing it |
+| `rules_apple` | `0007-remote-unsigned-bundling.patch` | unsigned device bundles may be built remotely |
 | `rules_apple` | `0008-llvm-strip.patch` | binary stripping runs the hermetic `llvm-strip` instead of `xcrun strip` |
 | `rules_apple` | `0009-ibtool-device-table.patch` | pass the SDK's ibtool device canvas table to the storyboard compiler |
-| `rules_apple` | `0006-no-sandbox-only-for-signing.patch` | drop `no-sandbox` (only needed for keychain access) |
+| `rules_apple` | `0010-tree-artifacts-default.patch` | default Apple bundle rules to tree artifacts instead of archives |
 | `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
+| `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, deployment target on the triple, Xcode SDK triple fallback |
+| `rules_swift` | `0002-macro-expansion-keep-file.patch` | actiond drops empty tree artifacts; keep a marker in the macro-expansion output |
 
 ## Testing
 

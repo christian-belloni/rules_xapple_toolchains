@@ -3,7 +3,7 @@ module(name = "xapple_smoke")
 # Consumes rules_xapple_toolchains the way another workspace would, from a
 # local checkout. Keep the direct dependencies in sync with the root MODULE:
 # labels used by the bazelrc fragment and the BUILD files must be visible here.
-bazel_dep(name = "rules_xapple_toolchains", version = "0.0.21")
+bazel_dep(name = "rules_xapple_toolchains", version = "0.0.24")
 bazel_dep(name = "apple_support", version = "2.14.0")
 bazel_dep(name = "rules_apple", version = "5.5.0")
 bazel_dep(name = "rules_cc", version = "0.2.31")

@@ -84,7 +84,7 @@ Open work:
   ibtool actions fail loudly if the toolchain does not provide the device
   table.
 - `tools/prebuilt_tools.bzl` - downloads the prebuilt `xctoolrunner` binary
-  (published as `actool-<version>-<triple>.tar.gz` until the next release).
+  (published as `xctoolrunner-<version>-<triple>.tar.gz`).
 - `tools/` - the Rust `xctoolrunner` workspace (Cargo + rules_rs), the Python
   tools and the prebuilt tool extension.
 - `swift_toolchain/` - Swift cross-compilation toolchains (iOS + macOS).
@@ -163,8 +163,6 @@ XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
   and a macOS target platform has no registered test toolchain. Pre-existing;
   release CI does not run it.
-- `.bazelrc` has `--nocheck_visibility` in this workspace; do not rely on
-  visibility errors during local builds.
 
 ## Releases
 
