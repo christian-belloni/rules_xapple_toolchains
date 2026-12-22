@@ -311,7 +311,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "wrBSBNR8iej8c+D1ws+W3oOCoTncKfgkUMofAilomME=",
+        "usagesDigest": "t1R+ShlGoIU1zYLBDs+IqZV6BhUmjK9tiYTiM9naChE=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"
