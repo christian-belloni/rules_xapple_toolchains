@@ -134,7 +134,10 @@ def _stage_host_macos_stdlib(rctx):
     # in.
     for entry in sdk_swift.readdir():
         name = entry if type(entry) == "string" else entry.basename
-        rctx.symlink(sdk_swift.get_child(name), "usr/lib/swift/macosx/" + name)
+        target = "usr/lib/swift/macosx/" + name
+        if rctx.path(target).exists:
+            continue
+        rctx.symlink(sdk_swift.get_child(name), target)
 
     _stage_host_macos_toolchain_extras(rctx)
     return True
@@ -242,6 +245,17 @@ fi
     else:
         _stage_missing_toolchain(rctx)
         rctx.file("BUILD.bazel", rctx.read(rctx.attr.build_file))
+
+    # The SwiftShims module map must match the SDK's Swift interfaces: replace
+    # the compiler's bundled shims with the SDK's (a pinned input).
+    if rctx.attr.macos_swift_stdlib != None:
+        sdk_shims = rctx.path(rctx.attr.macos_swift_stdlib).get_child("shims")
+        if sdk_shims.exists:
+            rctx.execute(["rm", "-rf", "usr/lib/swift/shims"])
+            rctx.execute(["mkdir", "-p", "usr/lib/swift/shims"])
+            for entry in sdk_shims.readdir():
+                name = entry if type(entry) == "string" else entry.basename
+                rctx.symlink(sdk_shims.get_child(name), "usr/lib/swift/shims/" + name)
 
     # The compiler's RUNPATH includes usr/lib/swift/linux: stage the C++
     # runtime there so minimal worker userlands (no libstdc++/libgcc_s/ncurses/
