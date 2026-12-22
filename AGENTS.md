@@ -134,6 +134,16 @@ Open work:
   --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
   On this Mac Docker publishes the port on IPv6 only, so use `localhost`
   (not `127.0.0.1`) in Bazel URLs.
+- NativeLink routes actions by platform properties only (the scheduler's
+  `supported_platform_properties` types them; workers advertise them; actions
+  request them with `--remote_default_exec_properties`). On a fleet with
+  mixed CPU architectures, declare an architecture key (e.g. `cpu_arch` as
+  `exact`), advertise it on every worker (`platform_properties: {cpu_arch:
+  {query_cmd: "uname -m"}}` or static values), and request it from Bazel
+  (`--remote_default_exec_properties=cpu_arch=x86_64`): `platform()`
+  constraints select toolchains, they do not schedule actions. A requested
+  key no worker advertises leaves actions queued forever - use the
+  scheduler's `worker_match_logging_interval_s` to debug.
 - The Swift compiler needs `libncurses6` and `libsqlite3-0` in the worker
   userland (`apt-get install -y libncurses6 libsqlite3-0` in the container);
   libgcc_s/libstdc++ come from the base image. For minimal runtimes like
