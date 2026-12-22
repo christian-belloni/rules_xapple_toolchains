@@ -204,6 +204,22 @@ swift_toolchain_repo(
     urls = ["https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg"],
 )
 
+sdk_view = use_repo_rule("//swift_toolchain:sdk_view.bzl", "sdk_view")
+
+# The Linux Swift compiler cannot resolve SwiftShims when the driver knows the
+# SDK version, so it gets views without SDKSettings.json; the Darwin toolchains
+# use the SDK directly.
+sdk_view(
+    name = "macos_sdk_for_swift",
+    include_sdksettings = False,
+    sdk = "@macos_sdk//sysroot",
+)
+sdk_view(
+    name = "ios_sdk_for_swift",
+    include_sdksettings = False,
+    sdk = "@ios_sdk//sysroot",
+)
+
 # The iPhoneOS SDK repository is produced by the llvm osx extension (from
 # XAPPLE_IPHONEOS_SDK_URL/SHA256 or an osx.ios_from_archive tag).
 osx = use_extension("@llvm//extensions:osx.bzl", "osx")

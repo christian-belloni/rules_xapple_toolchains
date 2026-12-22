@@ -1,6 +1,15 @@
 --- a/swift/toolchains/swift_toolchain.bzl
 +++ b/swift/toolchains/swift_toolchain.bzl
-@@ -750,6 +750,30 @@
+@@ -715,6 +715,8 @@
+     If the cc toolchain reports no sysroot, the `--sysroot=` argument it passes
+     to C compiles is used, if any.
+     """
++    if getattr(ctx.attr, "sdkroot_label", None):
++        return ctx.file.sdkroot_label.path
+     if ctx.attr.sdkroot:
+         return ctx.attr.sdkroot
+     if ctx.attr.os == "android":
+@@ -750,6 +752,30 @@
      target_triple = target_triples.normalize_for_swift(
          target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or target_system_name),
      )
@@ -31,10 +40,12 @@
  
      if ctx.attr.os != "windows" and "clang" not in cc_toolchain.compiler and "llvm" not in cc_toolchain.compiler:
          fail("Swift requires the configured CC toolchain use clang. " +
-@@ -808,6 +832,27 @@
+@@ -806,6 +832,27 @@
+         swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
+             ctx.label,
              ctx.attr.linkopts,
-             ctx.files.linker_inputs,
-         )
++            ctx.files.linker_inputs,
++        )
 +    elif ctx.attr.os in ("macos", "ios"):
 +        # On Darwin the Swift runtime comes from the OS or the SDK, not from
 +        # the toolchain root. The Unix defaults below (`-lstdc++`, `-lrt`,
@@ -54,12 +65,24 @@
 +        swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
 +            ctx.label,
 +            darwin_linkopts,
-+            ctx.files.linker_inputs,
-+        )
+             ctx.files.linker_inputs,
+         )
      else:
-         (
-             swift_linkopts_cc_info,
-@@ -1164,7 +1209,7 @@
+@@ -1098,6 +1145,13 @@
+ """,
+                 mandatory = False,
+             ),
++            "sdkroot_label": attr.label(
++                allow_single_file = True,
++                doc = """\
++The SDK root to use for `-sdk`, as a label (for example an SDK view
++repository). Takes precedence over `sdkroot`.
++""",
++            ),
+             "static_runtime": attr.label_list(
+                 doc = """\
+ Static Swift runtime archives and supporting linker files that are passed to
+@@ -1164,7 +1218,7 @@
          },
      ),
      doc = "Represents a Swift compiler toolchain.",

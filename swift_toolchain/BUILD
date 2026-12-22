@@ -9,8 +9,22 @@ package(default_visibility = ["//visibility:public"])
 # The Linux Swift compiler and everything it needs at action time. rules_swift
 # derives the toolchain root from `swift_driver`, so no string path is needed.
 swift_tools(
-    name = "linux_swift_tools",
-    additional_inputs = [":essentials"],
+    name = "linux_swift_tools_ios",
+    additional_inputs = [
+        ":essentials",
+        "@ios_sdk_for_swift//:sysroot",
+    ],
+    swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
+    swift_driver = "@swift_linux_aarch64//:swiftc",
+    swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
+)
+
+swift_tools(
+    name = "linux_swift_tools_macos",
+    additional_inputs = [
+        ":essentials",
+        "@macos_sdk_for_swift//:sysroot",
+    ],
     swift_autolink_extract = "@swift_linux_aarch64//:swift_autolink_extract",
     swift_driver = "@swift_linux_aarch64//:swiftc",
     swift_symbolgraph_extract = "@swift_linux_aarch64//:swift_symbolgraph_extract",
@@ -18,8 +32,22 @@ swift_tools(
 
 # The same Linux compiler for x86_64 execution hosts.
 swift_tools(
-    name = "linux_swift_tools_x86_64",
-    additional_inputs = [":essentials_x86_64"],
+    name = "linux_swift_tools_ios_x86_64",
+    additional_inputs = [
+        ":essentials_x86_64",
+        "@ios_sdk_for_swift//:sysroot",
+    ],
+    swift_autolink_extract = "@swift_linux_x86_64//:swift_autolink_extract",
+    swift_driver = "@swift_linux_x86_64//:swiftc",
+    swift_symbolgraph_extract = "@swift_linux_x86_64//:swift_symbolgraph_extract",
+)
+
+swift_tools(
+    name = "linux_swift_tools_macos_x86_64",
+    additional_inputs = [
+        ":essentials_x86_64",
+        "@macos_sdk_for_swift//:sysroot",
+    ],
     swift_autolink_extract = "@swift_linux_x86_64//:swift_autolink_extract",
     swift_driver = "@swift_linux_x86_64//:swiftc",
     swift_symbolgraph_extract = "@swift_linux_x86_64//:swift_symbolgraph_extract",
@@ -95,11 +123,12 @@ genrule(
 swift_toolchain(
     name = "ios_swift_toolchain",
     arch = "aarch64",
+    sdkroot_label = "@ios_sdk_for_swift//:sysroot",
     linker_inputs = ["@swift_linux_aarch64//:ios_runtime"],
     minimum_os_version = "18.0",
     os = "ios",
     parsed_version = "6.4.2",
-    swift_tools = ":linux_swift_tools",
+    swift_tools = ":linux_swift_tools_ios",
     version_file = ":swift_version_file",
 )
 
@@ -117,11 +146,12 @@ toolchain(
 swift_toolchain(
     name = "macos_swift_toolchain",
     arch = "aarch64",
+    sdkroot_label = "@macos_sdk_for_swift//:sysroot",
     linker_inputs = ["@swift_linux_aarch64//:macos_runtime"],
     minimum_os_version = "14.0",
     os = "macos",
     parsed_version = "6.4.2",
-    swift_tools = ":linux_swift_tools",
+    swift_tools = ":linux_swift_tools_macos",
     version_file = ":swift_version_file",
 )
 
@@ -140,11 +170,12 @@ toolchain(
 swift_toolchain(
     name = "ios_swift_toolchain_x86_64",
     arch = "aarch64",
+    sdkroot_label = "@ios_sdk_for_swift//:sysroot",
     linker_inputs = ["@swift_linux_x86_64//:ios_runtime"],
     minimum_os_version = "18.0",
     os = "ios",
     parsed_version = "6.4.2",
-    swift_tools = ":linux_swift_tools_x86_64",
+    swift_tools = ":linux_swift_tools_ios_x86_64",
     version_file = ":swift_version_file",
 )
 
@@ -162,11 +193,12 @@ toolchain(
 swift_toolchain(
     name = "macos_swift_toolchain_x86_64",
     arch = "aarch64",
+    sdkroot_label = "@macos_sdk_for_swift//:sysroot",
     linker_inputs = ["@swift_linux_x86_64//:macos_runtime"],
     minimum_os_version = "14.0",
     os = "macos",
     parsed_version = "6.4.2",
-    swift_tools = ":linux_swift_tools_x86_64",
+    swift_tools = ":linux_swift_tools_macos_x86_64",
     version_file = ":swift_version_file",
 )
 
