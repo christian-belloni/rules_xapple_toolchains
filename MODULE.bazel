@@ -172,9 +172,7 @@ swift_toolchain_repo(
     name = "swift_linux_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
     runtime_libs = "@xapple_cxx_runtime//:libs.tar.gz",
-    sha256 = "307772afcc0b9501faa4797eb4197076facf5768593a0d8d2b83615c95b0040e",
-    strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04-aarch64",
-    urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404-aarch64/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04-aarch64.tar.gz"],
+    swift_version = "@swift_sdk_version//:version.txt",
 )
 
 # x86_64 Linux hosts (e.g. x86_64 remote workers).
@@ -182,12 +180,10 @@ swift_toolchain_repo(
     name = "swift_linux_x86_64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
     runtime_libs = "@xapple_cxx_runtime_x86_64//:libs.tar.gz",
-    sha256 = "2e9ebec040ad459dd89a6d093a02d8314939135104850fae4d5c0f174fb3ba8c",
-    strip_prefix = "swift-6.4.2-RELEASE-ubuntu24.04",
-    urls = ["https://download.swift.org/swift-6.4.2-release/ubuntu2404/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-ubuntu24.04.tar.gz"],
     # The macOS SDK hermetic-llvm already materializes: staged once, read by
     # both the toolchain and the Swift standard library.
     macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
+    swift_version = "@swift_sdk_version//:version.txt",
 )
 
 # Darwin Swift toolchain for Mac-host builds: swift.org's macOS package for
@@ -200,8 +196,16 @@ swift_toolchain_repo(
     # The package ships the Apple modules; the SDK only provides the linker
     # stubs (and compatibility libraries) it lacks.
     sdk_stdlibs = "link_stubs",
-    sha256 = "0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736",
-    urls = ["https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg"],
+    swift_version = "@swift_sdk_version//:version.txt",
+)
+
+swift_sdk_version = use_repo_rule("//swift_toolchain:sdk_version.bzl", "swift_sdk_version")
+
+# The Swift version recorded in the configured SDK selects the matching
+# swift.org toolchain (swift_toolchain/versions.bzl).
+swift_sdk_version(
+    name = "swift_sdk_version",
+    sdk = "@macos_sdk//sysroot",
 )
 
 sdk_view = use_repo_rule("//swift_toolchain:sdk_view.bzl", "sdk_view")

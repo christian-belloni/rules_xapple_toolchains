@@ -233,6 +233,12 @@ Wiring:
   under `<swift>/usr/lib/swift/{iphoneos,macosx}` (the compiler's resource
   directory). iPhoneOS comes from `XAPPLE_IPHONEOS_SDK_URL`/`_SHA256`; macOS
   from `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode.
+- The Swift toolchain is selected to match the SDK: `@swift_sdk_version`
+  reads the `swift-compiler-version` of `@macos_sdk`'s interfaces, and
+  `swift_toolchain/versions.bzl` pins the swift.org release for it. Add an
+  entry there when moving to a new Xcode/SDK; a mismatch fails loudly. Both
+  SDKs must come from the same Xcode (the Apple CDN CLTools SDK can be one
+  Swift release behind a locally packaged iPhoneOS SDK).
 - The Darwin Swift compiler itself comes from swift.org's macOS `.pkg`
   (pinned by sha256, expanded with `pkgutil`), not from the host Xcode: the
   `swift_toolchain_repo` instance for `swift_darwin_aarch64` is archive-only

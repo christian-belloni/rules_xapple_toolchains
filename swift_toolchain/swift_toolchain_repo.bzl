@@ -18,6 +18,8 @@ or swift.org's macOS `.pkg`). Without an archive the targets fail with an
 actionable message: the host Xcode toolchain is never used.
 """
 
+load(":versions.bzl", "host_platform", "release_for")
+
 def _extract_pkg(rctx, url, sha256):
     """Expands an Apple .pkg and keeps its installed payload tree."""
     if not rctx.os.name.startswith("mac os"):
@@ -162,9 +164,8 @@ def _stage_host_macos_toolchain_extras(rctx):
 def _stage_missing_toolchain(rctx):
     """Creates failing stubs; the real toolchain must come from an archive."""
     message = (
-        "no Darwin Swift toolchain configured: set XAPPLE_SWIFT_DARWIN_URL " +
-        "and XAPPLE_SWIFT_DARWIN_SHA256, or pass urls/sha256 to " +
-        "swift_toolchain_repo. The host Xcode toolchain is never used."
+        "no Darwin Swift toolchain for this host: add the platform to " +
+        "swift_toolchain/versions.bzl. The host Xcode toolchain is never used."
     )
     for name in ["swiftc", "swift-autolink-extract", "swift-symbolgraph-extract"]:
         rctx.file(
@@ -180,9 +181,11 @@ def _swift_toolchain_repo_impl(rctx):
     for entry in ["usr", "installed", "swift.pkg"]:
         if rctx.path(entry).exists:
             rctx.delete(entry)
-    urls = rctx.attr.urls
-    sha256 = rctx.attr.sha256
-    strip_prefix = rctx.attr.strip_prefix
+    version = rctx.read(rctx.attr.swift_version).strip()
+    release = release_for(version, host_platform(rctx))
+    urls = [release.url]
+    sha256 = release.sha256
+    strip_prefix = release.strip_prefix
 
     archive_type = rctx.attr.type
     if urls and not archive_type:
@@ -278,12 +281,16 @@ swift_toolchain_repo = repository_rule(
             doc = "Archive of C++ runtime libraries staged into " +
                   "usr/lib/swift/linux (e.g. @xapple_cxx_runtime//:libs.tar.gz).",
         ),
-        "sha256": attr.string(),
-        "strip_prefix": attr.string(),
+        "swift_version": attr.label(
+            allow_single_file = True,
+            mandatory = True,
+            doc = "File containing the Swift version that built the SDK " +
+                  "(e.g. @swift_sdk_version//:version.txt); selects the " +
+                  "matching swift.org release from versions.bzl.",
+        ),
         "type": attr.string(
             doc = "Archive type; inferred from the URL (.pkg or tar.gz) when empty.",
         ),
-        "urls": attr.string_list(),
     },
     environ = [
         "DEVELOPER_DIR",

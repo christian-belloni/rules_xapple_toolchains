@@ -114,12 +114,6 @@ genrule(
     tags = ["manual"],
 )
 
-genrule(
-    name = "swift_version_file",
-    outs = ["swift_version.txt"],
-    cmd = "echo 6.4.2 > $@",
-)
-
 swift_toolchain(
     name = "ios_swift_toolchain",
     arch = "aarch64",
@@ -129,7 +123,7 @@ swift_toolchain(
     os = "ios",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools_ios",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -152,7 +146,7 @@ swift_toolchain(
     os = "macos",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools_macos",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -176,7 +170,7 @@ swift_toolchain(
     os = "ios",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools_ios_x86_64",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -199,7 +193,7 @@ swift_toolchain(
     os = "macos",
     parsed_version = "6.4.2",
     swift_tools = ":linux_swift_tools_macos_x86_64",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -223,7 +217,7 @@ swift_toolchain(
     os = "ios",
     parsed_version = "6.4.2",
     swift_tools = ":darwin_swift_tools",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -245,7 +239,7 @@ swift_toolchain(
     os = "macos",
     parsed_version = "6.4.2",
     swift_tools = ":darwin_swift_tools",
-    version_file = ":swift_version_file",
+    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
