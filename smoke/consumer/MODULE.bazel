@@ -16,3 +16,7 @@ local_path_override(
 
 # Copied from the rules_xapple_toolchains root; see overrides.MODULE.bazel.
 include("//:overrides.MODULE.bazel")
+
+# Copied from the rules_xapple_toolchains root; needed under Bazel 10's
+# --incompatible_restrict_non_root_registrations.
+include("//:toolchains.MODULE.bazel")

@@ -23,8 +23,9 @@ Covered by the versioning policy below:
   `BAZEL_MACOS_EXPERIMENTAL_INCLUDE_ALL_SDK_LIBS`.
 - **`bazelrc.fragment` config names:** `macos`, `ios`, `hermetic`,
   `hermetic-macos`, `hermetic-ios`, `remote`, `minimal-runtime`.
-- **Release layout:** the source archive, `overrides.MODULE.bazel`, the
-  `patches/<module>/` file names, `overrides-archive.MODULE.bazel`, and the
+- **Release layout:** the source archive, `overrides.MODULE.bazel`,
+  `toolchains.MODULE.bazel`, the `patches/<module>/` file names,
+  `overrides-archive.MODULE.bazel`, and the
   `xctoolrunner-<version>-<triple>.tar.gz` assets.
 - **Documented `//tools` executables:** `package_sdks`, `sdk_upload`,
   `codesigningtool`, `environment_plist`.

@@ -175,8 +175,8 @@ Checklist for a release:
 1. Review `patches/`: drop patches upstream now provides, regenerate ones
    that no longer apply, re-read each justification.
 2. Keep `overrides.MODULE.bazel` in sync with the patches (`MODULE.bazel`
-   includes it); re-copy it and `patches/` into `smoke/consumer/` when they
-   change.
+   includes it); re-copy it, `toolchains.MODULE.bazel` and `patches/` into
+   `smoke/consumer/` when they change.
 3. Check BCR `metadata.json` for new versions of each `bazel_dep` and bump
    `MODULE.bazel`.
 4. Build the examples on both platforms, run `bazel test //...`, and build the

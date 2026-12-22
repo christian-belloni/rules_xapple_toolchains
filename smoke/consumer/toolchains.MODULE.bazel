@@ -1,0 +1,32 @@
+# Toolchain registrations for consuming rules_xapple_toolchains.
+#
+# Bazel 10 restricts toolchain registrations from modules that are not the
+# root module (`--incompatible_restrict_non_root_registrations`): the
+# registrations of rules_xapple_toolchains then only apply to toolchain types
+# it owns, which is none of the Apple ones. A consuming root module should
+# register them itself: copy this file into your workspace (like
+# overrides.MODULE.bazel) and add
+#
+#   include("//:toolchains.MODULE.bazel")
+#
+# Rust source builds of //tools/crates additionally need the consumer's own
+# `use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")`,
+# `use_repo(..., "xapple_rust_toolchains")` and registration.
+
+# Repository mappings are per module: the consuming root module needs its own
+# direct dependency on llvm and mapping of the toolchains repo to register it
+# (the extension instance itself is shared with the dependency).
+bazel_dep(name = "llvm", version = "0.8.27")
+_xapple_llvm_toolchain = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
+use_repo(_xapple_llvm_toolchain, "llvm_toolchains")
+
+register_toolchains(
+    "@llvm_toolchains//:all",
+    "@rules_xapple_toolchains//toolchains/mac_tools/linux:all",
+    "@rules_xapple_toolchains//toolchains/mac_tools/darwin:all",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift",
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift_darwin",
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift_darwin",
+    "@rules_xapple_toolchains//toolchains/test:all",
+)

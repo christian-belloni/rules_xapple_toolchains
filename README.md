@@ -57,8 +57,14 @@ each release attaches: copy `overrides-archive.MODULE.bazel` from the release
 assets into your workspace and include it the same way. It contains
 `archive_override` blocks (with integrity) for every patched module.
 
-The toolchains themselves are registered by the module; no
-`register_toolchains` calls are needed.
+The module registers its toolchains itself. Bazel 10 restricts registrations
+from dependency modules (`--incompatible_restrict_non_root_registrations`), so
+a root module should register them too: copy `toolchains.MODULE.bazel` into
+your workspace and include it:
+
+```starlark
+include("//:toolchains.MODULE.bazel")
+```
 
 Copy `bazelrc.fragment` into your workspace and import it:
 
