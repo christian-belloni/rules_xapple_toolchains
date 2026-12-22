@@ -147,6 +147,11 @@ def _stage_missing_toolchain(rctx):
     rctx.file("usr/lib/swift/shims/module.modulemap", "")
 
 def _swift_toolchain_repo_impl(rctx):
+    # A refetch can reuse the repository directory (e.g. after a failed
+    # fetch), so start from a clean slate.
+    for entry in ["usr", "installed", "swift.pkg"]:
+        if rctx.path(entry).exists:
+            rctx.delete(entry)
     urls = rctx.attr.urls
     sha256 = rctx.attr.sha256
     strip_prefix = rctx.attr.strip_prefix
@@ -170,7 +175,7 @@ def _swift_toolchain_repo_impl(rctx):
                 sha256 = sha256,
                 strip_prefix = strip_prefix,
             )
-        rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
+        rctx.file("BUILD.bazel", rctx.read(rctx.attr.build_file))
 
         # usr/lib/swift/clang is a directory symlink to usr/lib/clang/<version>,
         # and globs do not follow directory symlinks: replace it with a real
@@ -202,7 +207,7 @@ fi
             _stage_host_macos_stdlib(rctx)
     else:
         _stage_missing_toolchain(rctx)
-        rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
+        rctx.file("BUILD.bazel", rctx.read(rctx.attr.build_file))
 
     # The compiler's RUNPATH includes usr/lib/swift/linux: stage the C++
     # runtime there so minimal worker userlands (no libstdc++/libgcc_s/ncurses/
