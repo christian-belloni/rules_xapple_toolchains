@@ -185,7 +185,10 @@ def _swift_toolchain_repo_impl(rctx):
         if rctx.path(entry).exists:
             rctx.delete(entry)
     version = rctx.read(rctx.attr.swift_version).strip()
-    release = release_for(version, host_platform(rctx))
+    # The artifact is per toolchain instance: the repository rules run on the
+    # client host, which may differ from the execution platform.
+    platform = rctx.attr.platform or host_platform(rctx)
+    release = release_for(version, platform)
     urls = [release.url]
     sha256 = release.sha256
     strip_prefix = release.strip_prefix
@@ -289,6 +292,11 @@ swift_toolchain_repo = repository_rule(
         "macos_swift_stdlib": attr.label(
             doc = "The Swift standard library directory of the macOS SDK " +
                   "repository (e.g. @macos_sdk//sysroot:usr/lib/swift).",
+        ),
+        "platform": attr.string(
+            doc = "Release platform key (macos, linux_aarch64, linux_x86_64); " +
+                  "defaults to the host. Set it so a Linux toolchain does not " +
+                  "get the host's macOS toolchain.",
         ),
         "runtime_libs": attr.label(
             allow_single_file = True,

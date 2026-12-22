@@ -171,6 +171,7 @@ cxx_runtime(
 swift_toolchain_repo(
     name = "swift_linux_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    platform = "linux_aarch64",
     runtime_libs = "@xapple_cxx_runtime//:libs.tar.gz",
     swift_version = "@swift_sdk_version//:version.txt",
 )
@@ -179,6 +180,7 @@ swift_toolchain_repo(
 swift_toolchain_repo(
     name = "swift_linux_x86_64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    platform = "linux_x86_64",
     runtime_libs = "@xapple_cxx_runtime_x86_64//:libs.tar.gz",
     # The macOS SDK hermetic-llvm already materializes: staged once, read by
     # both the toolchain and the Swift standard library.
@@ -192,6 +194,7 @@ swift_toolchain_repo(
 swift_toolchain_repo(
     name = "swift_darwin_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    platform = "macos",
     macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
     # The package ships the Apple modules; the SDK only provides the linker
     # stubs (and compatibility libraries) it lacks.
