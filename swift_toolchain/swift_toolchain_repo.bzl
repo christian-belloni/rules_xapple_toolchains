@@ -42,31 +42,57 @@ def _extract_pkg(rctx, url, sha256):
         "cp -a '{root}/.' . && rm -rf installed swift.pkg".format(root = root),
     ])
 
-def _stage_sdk_from_archive(rctx, env_prefix, platform_dir):
+# What the SDK contributes when the Swift toolchain already ships its modules:
+# the linker stubs (and back-deployment libraries) it lacks.
+_LINK_STUBS = ["*.tbd", "libswiftCompatibility*"]
+
+def _matches(name, patterns):
+    if not patterns:
+        return True
+    for pattern in patterns:
+        if pattern.startswith("*") and name.endswith(pattern[1:]):
+            return True
+        if pattern.endswith("*") and name.startswith(pattern[:-1]):
+            return True
+        if name == pattern:
+            return True
+    return False
+
+def _stage_sdk_from_archive(rctx, env_prefix, platform_dir, patterns = None):
     url = rctx.os.environ.get(env_prefix + "_URL", "")
     sha256 = rctx.os.environ.get(env_prefix + "_SHA256", "")
     if not url or not sha256:
         return False
 
     archive = platform_dir + ".sdk.tar.gz"
+    tmp = platform_dir + ".sdk.tmp"
     rctx.download(url = url, sha256 = sha256, output = archive)
-    rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
+    rctx.execute(["mkdir", "-p", tmp])
     result = rctx.execute([
         "tar",
         "-xzf",
         archive,
         "-C",
-        "usr/lib/swift/" + platform_dir,
+        tmp,
         # <SDK>.sdk/usr/lib/swift/<rest> -> <rest>
         "--strip-components=4",
         "*/usr/lib/swift",
     ])
     if result.return_code != 0:
         fail("extracting the %s Swift stdlib failed: %s" % (platform_dir, result.stderr))
-    rctx.execute(["rm", "-f", archive])
+    rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
+    for entry in rctx.path(tmp).readdir():
+        name = entry if type(entry) == "string" else entry.basename
+        if not _matches(name, patterns):
+            continue
+        target = "usr/lib/swift/" + platform_dir + "/" + name
+        if rctx.path(target).exists:
+            continue
+        rctx.execute(["cp", "-a", tmp + "/" + name, target])
+    rctx.execute(["rm", "-rf", tmp, archive])
     return True
 
-def _stage_from_sdk(rctx, sdk, platform_dir):
+def _stage_from_sdk(rctx, sdk, platform_dir, patterns = None):
     """Links the Swift standard library of an SDK repository into place."""
     if sdk == None:
         return False
@@ -76,6 +102,8 @@ def _stage_from_sdk(rctx, sdk, platform_dir):
     rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
     for entry in sdk_swift.readdir():
         name = entry if type(entry) == "string" else entry.basename
+        if not _matches(name, patterns):
+            continue
         target = "usr/lib/swift/" + platform_dir + "/" + name
         if rctx.path(target).exists:
             continue
@@ -190,21 +218,24 @@ fi
 
         # Keep the repository usable for Linux-only builds when no SDK is
         # configured.
-        if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos"):
-            # rules_swift refers to the platform as "ios"; the compiler uses
-            # "iphoneos". Expose both names.
-            rctx.symlink("iphoneos", "usr/lib/swift/ios")
+        patterns = _LINK_STUBS if rctx.attr.sdk_stdlibs == "link_stubs" else None
+        if rctx.attr.sdk_stdlibs != "none":
+            if _stage_sdk_from_archive(rctx, "XAPPLE_IPHONEOS_SDK", "iphoneos", patterns):
+                if not patterns:
+                    # rules_swift refers to the platform as "ios"; the
+                    # compiler uses "iphoneos". Expose both names.
+                    rctx.symlink("iphoneos", "usr/lib/swift/ios")
 
-        if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx"):
-            # The SDK does not ship the toolchain-only resources (legacy
-            # layouts, back-deployment libraries); merge them from the host
-            # when there is one. Hermetic builds must not read the host.
-            if rctx.os.environ.get("XAPPLE_HERMETIC") != "1":
-                _stage_host_macos_toolchain_extras(rctx)
-        elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
-            if rctx.os.environ.get("XAPPLE_HERMETIC") == "1":
-                fail("XAPPLE_HERMETIC=1 requires a macOS SDK for the Swift standard library")
-            _stage_host_macos_stdlib(rctx)
+            if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx", patterns):
+                # The SDK does not ship the toolchain-only resources (legacy
+                # layouts, back-deployment libraries); merge them from the
+                # host when there is one. Hermetic builds must not read it.
+                if not patterns and rctx.os.environ.get("XAPPLE_HERMETIC") != "1":
+                    _stage_host_macos_toolchain_extras(rctx)
+            elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx", patterns):
+                if rctx.os.environ.get("XAPPLE_HERMETIC") == "1":
+                    fail("XAPPLE_HERMETIC=1 requires a macOS SDK for the Swift standard library")
+                _stage_host_macos_stdlib(rctx)
     else:
         _stage_missing_toolchain(rctx)
         rctx.file("BUILD.bazel", rctx.read(rctx.attr.build_file))
@@ -231,6 +262,13 @@ swift_toolchain_repo = repository_rule(
     implementation = _swift_toolchain_repo_impl,
     attrs = {
         "build_file": attr.label(allow_single_file = True, mandatory = True),
+        "sdk_stdlibs": attr.string(
+            default = "all",
+            values = ["all", "link_stubs", "none"],
+            doc = "What to stage from the SDK into the toolchain: all standard " +
+                  "library modules, only linker stubs (when the toolchain ships " +
+                  "its own modules), or nothing.",
+        ),
         "macos_swift_stdlib": attr.label(
             doc = "The Swift standard library directory of the macOS SDK " +
                   "repository (e.g. @macos_sdk//sysroot:usr/lib/swift).",

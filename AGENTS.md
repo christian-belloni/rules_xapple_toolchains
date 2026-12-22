@@ -252,19 +252,16 @@ Wiring:
 
 Constraints:
 
-- `SDKSettings.json` must stay out of the SDK repositories for now: when the
-  driver learns the SDK name/version, it passes
-  `-target-sdk-version`/`-target-sdk-name` and clang runs with
-  `-fno-modulemap-allow-subdirectory-search`. `SwiftShims` is only reachable
-  as `<swift-resource-dir>/shims/module.modulemap` through implicit
-  subdirectory search, so the import fails (`no such module 'SwiftShims'`),
-  surfacing as "this SDK is not supported by the compiler". Consequence:
-  `LC_BUILD_VERSION` records a default SDK version. Reproduced locally with
-  the 6.4.2 Linux toolchain + iPhoneOS SDK archive in Docker;
-  `-Xcc -fmodulemap-allow-subdirectory-search` and
-  `-Xcc -I -Xcc <resource>/shims` did not fix it - trace the compiler's
-  module-map lookups before guessing more flags. The iOS SDK repo has no
-  `usr/lib/swift`; the macOS repo does include it.
+- `SDKSettings.json` is staged in the SDK repositories. Without it Darwin's
+  module maps report incompatible header search paths
+  (`module '_c_standard_library_obsolete' requires feature
+  'found_incompatible_headers__check_search_paths'`) and the compiler prints
+  the misleading "this SDK is not supported by the compiler". It also lets
+  `LC_BUILD_VERSION` record the real SDK version.
+  History: it was excluded because the Linux Swift compiler combined with
+  the Darwin SDK's textual interfaces failed to resolve `SwiftShims`; that
+  path must be re-checked on a Linux worker (the Darwin Swift toolchain
+  works with it).
 - rules_apple's `swift_stdlib_tool` (bundles Swift dylibs for back-deployment)
   needs `DEVELOPER_DIR` and the runtime dylibs, which the SDK archive does
   not provide. Examples use `minimum_os_version = "26.0"` so rules_apple

@@ -197,6 +197,9 @@ swift_toolchain_repo(
     name = "swift_darwin_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
     macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
+    # The package ships the Apple modules; the SDK only provides the linker
+    # stubs (and compatibility libraries) it lacks.
+    sdk_stdlibs = "link_stubs",
     sha256 = "0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736",
     urls = ["https://download.swift.org/swift-6.4.2-release/xcode/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE-osx.pkg"],
 )
