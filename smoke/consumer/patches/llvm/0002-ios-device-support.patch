@@ -196,7 +196,7 @@
      frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
      if frameworks_env:
          frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
-@@ -125,10 +215,13 @@
+@@ -125,10 +215,15 @@
  
      includes = [
          # Clang reads the SDK version from this file and records it in the
@@ -208,10 +208,12 @@
          "usr/lib/libc++*",
 +        # The Swift toolchain reads its standard library from this SDK.
 +        "usr/lib/swift/**",
++        # The Xcode Swift resource directory the Linux compiler needs.
++        "usr/lib/xcode-swift/**",
      ]
  
      if experimental_include_all_sdk_libs:
-@@ -149,9 +242,14 @@
+@@ -149,9 +244,14 @@
      for library in libraries:
          includes.append("usr/lib/%s*" % library)
  
@@ -229,7 +231,7 @@
  
      # The following directories are unused, deprecated, or private headers.
      # These components:
-@@ -159,17 +257,16 @@
+@@ -159,17 +259,16 @@
      # - Belong to legacy, internal, or low-level subsystems not used in typical builds
      # - May require entitlements or special privileges to use
      excludes = [
@@ -249,7 +251,7 @@
          "usr/include/default_pager/**",
          "usr/include/EndpointSecurity/**",
          "usr/include/libexslt/**",
-@@ -211,17 +308,26 @@
+@@ -211,17 +310,26 @@
          "usr/lib/libtk*",
      ]
  
@@ -286,7 +288,7 @@
      if sdk_source.kind == "host":
          _host_macos_sdk_repository(
              name = "macos_sdk",
-@@ -229,7 +335,7 @@
+@@ -229,7 +337,7 @@
              includes = includes,
          )
      else:
@@ -295,7 +297,7 @@
          archive_kwargs = {
              "name": "macos_sdk",
              "files": {
-@@ -238,6 +344,7 @@
+@@ -238,6 +346,7 @@
              "sha256": from_archive.sha256,
              "includes": includes,
              "excludes": excludes,
@@ -303,7 +305,7 @@
              "strip_prefix": from_archive.strip_prefix,
              "urls": from_archive.urls,
          }
-@@ -254,6 +361,77 @@
+@@ -254,6 +363,79 @@
                  **archive_kwargs
              )
  
@@ -340,6 +342,7 @@
 +            "usr/lib/libSystem*",
 +            "usr/lib/libz*",
 +            "usr/lib/swift/**",
++            "usr/lib/xcode-swift/**",
 +            "System/Library/Frameworks/CoreFoundation.framework/*",
 +            "System/Library/Frameworks/Foundation.framework/*",
 +            "System/Library/Frameworks/UIKit.framework/*",
@@ -361,6 +364,7 @@
 +                "usr/lib/libSystem*",
 +                "usr/lib/libz*",
 +                "usr/lib/swift/**",
++                "usr/lib/xcode-swift/**",
 +                "System/Library/Frameworks/**",
 +                "System/Library/PrivateFrameworks/**",
 +            ]
@@ -381,7 +385,7 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -262,7 +440,11 @@
+@@ -262,7 +444,11 @@
  
  _frameworks_tag = tag_class(
      attrs = {
@@ -394,7 +398,7 @@
      },
  )
  
-@@ -276,12 +458,29 @@
+@@ -276,12 +462,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
@@ -428,7 +432,7 @@
      },
  )
  
-@@ -295,6 +494,7 @@
+@@ -295,6 +498,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,

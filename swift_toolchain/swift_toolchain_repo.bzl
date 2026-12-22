@@ -260,6 +260,29 @@ fi
                 name = entry if type(entry) == "string" else entry.basename
                 rctx.symlink(sdk_shims.get_child(name), "usr/lib/swift/shims/" + name)
 
+    # Assemble the Swift resource directory Darwin compiles need: the Xcode
+    # toolchain's host runtime and clang headers (packaged in the SDK under
+    # usr/lib/xcode-swift) plus the SDK's shims and platform standard
+    # libraries (already staged above). Nothing is duplicated in the SDK
+    # archive.
+    if rctx.attr.macos_swift_stdlib != None:
+        stdlib = rctx.path(rctx.attr.macos_swift_stdlib)
+        xcode_swift = stdlib.dirname.dirname.dirname.get_child("usr").get_child("lib").get_child("xcode-swift")
+        if xcode_swift.exists:
+            rctx.execute(["mkdir", "-p", "usr/lib/swift/xcode"])
+            rctx.execute(["bash", "-c", "cp -a -l '{src}/.' 'usr/lib/swift/xcode/' || cp -a '{src}/.' 'usr/lib/swift/xcode/'".format(src = xcode_swift)])
+            shims = stdlib.get_child("shims")
+            if shims.exists:
+                rctx.execute(["bash", "-c", "mkdir -p usr/lib/swift/xcode/shims && cp -a '{src}/.' usr/lib/swift/xcode/shims/".format(src = shims)])
+            for platform in ["iphoneos", "macosx"]:
+                platform_dir = rctx.path("usr/lib/swift/" + platform)
+                if platform_dir.exists:
+                    rctx.execute([
+                        "bash",
+                        "-c",
+                        "mkdir -p 'usr/lib/swift/xcode/{p}' && cp -a -l '{src}/.' 'usr/lib/swift/xcode/{p}/' || cp -a '{src}/.' 'usr/lib/swift/xcode/{p}/'".format(p = platform, src = platform_dir),
+                    ])
+
     # The compiler's RUNPATH includes usr/lib/swift/linux: stage the C++
     # runtime there so minimal worker userlands (no libstdc++/libgcc_s/ncurses/
     # sqlite3) can run it. The files are declared inputs via the essentials

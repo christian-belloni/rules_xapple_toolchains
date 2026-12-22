@@ -73,6 +73,26 @@ if [[ -d "$toolchain_swift_dir" ]]; then
   echo "Merging ${#toolchain_swift_files[@]} Swift toolchain file(s) from $toolchain_swift_dir" >&2
   cp -a "${toolchain_swift_files[@]}" "$staging_dir/$sdk_name/usr/lib/swift/"
 fi
+# Swift resource directory of the Xcode toolchain (shims, clang headers, host
+# modules and this platform's modules). The Linux Swift compiler needs it to
+# build the SDK's Darwin modules; kept apart from the SDK's own standard
+# library so the two are never mixed.
+toolchain_swift_root="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift"
+if [[ -d "$toolchain_swift_root" ]]; then
+  xcode_swift="$staging_dir/$sdk_name/usr/lib/xcode-swift"
+  mkdir -p "$xcode_swift"
+  # Only the toolchain-only pieces: the SDK already ships the shims and the
+  # platform standard libraries, which are assembled beside these later.
+  for entry in host; do
+    [[ -e "$toolchain_swift_root/$entry" ]] || continue
+    cp -a -l "$toolchain_swift_root/$entry" "$xcode_swift/" 2>/dev/null || \
+      cp -a "$toolchain_swift_root/$entry" "$xcode_swift/"
+  done
+  if [[ -e "$toolchain_swift_root/clang" ]]; then
+    cp -RL "$toolchain_swift_root/clang" "$xcode_swift/clang"
+  fi
+  echo "Staged the Xcode Swift resource directory in $xcode_swift" >&2
+fi
 if [[ -n "$device_table" ]]; then
   # Canvas sizes for the ibtool storyboard compiler, consumed by the
   # xctoolrunner toolchain via --xapple-device-table.

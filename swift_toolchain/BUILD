@@ -117,7 +117,7 @@ genrule(
 swift_toolchain(
     name = "ios_swift_toolchain",
     arch = "aarch64",
-    sdkroot_label = "@ios_sdk_for_swift//:sysroot",
+    resource_dir = "lib/swift/xcode",
     linker_inputs = ["@swift_linux_aarch64//:ios_runtime"],
     minimum_os_version = "18.0",
     os = "ios",
@@ -140,7 +140,7 @@ toolchain(
 swift_toolchain(
     name = "macos_swift_toolchain",
     arch = "aarch64",
-    sdkroot_label = "@macos_sdk_for_swift//:sysroot",
+    resource_dir = "lib/swift/xcode",
     linker_inputs = ["@swift_linux_aarch64//:macos_runtime"],
     minimum_os_version = "14.0",
     os = "macos",
@@ -164,7 +164,7 @@ toolchain(
 swift_toolchain(
     name = "ios_swift_toolchain_x86_64",
     arch = "aarch64",
-    sdkroot_label = "@ios_sdk_for_swift//:sysroot",
+    resource_dir = "lib/swift/xcode",
     linker_inputs = ["@swift_linux_x86_64//:ios_runtime"],
     minimum_os_version = "18.0",
     os = "ios",
@@ -187,7 +187,7 @@ toolchain(
 swift_toolchain(
     name = "macos_swift_toolchain_x86_64",
     arch = "aarch64",
-    sdkroot_label = "@macos_sdk_for_swift//:sysroot",
+    resource_dir = "lib/swift/xcode",
     linker_inputs = ["@swift_linux_x86_64//:macos_runtime"],
     minimum_os_version = "14.0",
     os = "macos",
