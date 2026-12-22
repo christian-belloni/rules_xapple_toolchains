@@ -7,6 +7,11 @@
 # The `macos`/`ios` configs cross-compile Apple targets from a non-Apple
 # host; the `remote` config assumes a Linux execution platform.
 
+# Hermetic Apple builds -----------------------------------------------------
+# No host Xcode metadata or tools; combine with the macos/ios configs.
+build:hermetic --repo_env=XAPPLE_HERMETIC=1
+build:hermetic --xcode_version_config=@rules_xapple_toolchains//xcode:hermetic_xcode_config
+
 # macOS targets -------------------------------------------------------------
 build:macos --platforms=@rules_xapple_toolchains//platforms:macos_arm64
 build:macos --apple_platform_type=macos

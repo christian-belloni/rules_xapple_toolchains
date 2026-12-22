@@ -193,9 +193,12 @@ fi
         if _stage_from_sdk(rctx, rctx.attr.macos_swift_stdlib, "macosx"):
             # The SDK does not ship the toolchain-only resources (legacy
             # layouts, back-deployment libraries); merge them from the host
-            # when there is one.
-            _stage_host_macos_toolchain_extras(rctx)
+            # when there is one. Hermetic builds must not read the host.
+            if rctx.os.environ.get("XAPPLE_HERMETIC") != "1":
+                _stage_host_macos_toolchain_extras(rctx)
         elif not _stage_sdk_from_archive(rctx, "XAPPLE_MACOS_SDK", "macosx"):
+            if rctx.os.environ.get("XAPPLE_HERMETIC") == "1":
+                fail("XAPPLE_HERMETIC=1 requires a macOS SDK for the Swift standard library")
             _stage_host_macos_stdlib(rctx)
     else:
         _stage_missing_toolchain(rctx)
@@ -227,6 +230,7 @@ swift_toolchain_repo = repository_rule(
     },
     environ = [
         "DEVELOPER_DIR",
+        "XAPPLE_HERMETIC",
         "XAPPLE_IPHONEOS_SDK_SHA256",
         "XAPPLE_IPHONEOS_SDK_URL",
         "XAPPLE_MACOS_SDK_SHA256",

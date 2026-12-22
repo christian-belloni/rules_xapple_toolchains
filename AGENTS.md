@@ -109,7 +109,9 @@ Open work:
   the SDK is configured and extracted once. Without it,
   `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode is used.
 - `.bazelrc`: `--config=actiond` (remote exec), `--config=macos` /
-  `--config=ios` (target platforms). SDK upload settings come from
+  `--config=ios` (target platforms), `--config=hermetic` (no host Xcode:
+  sets `XAPPLE_HERMETIC=1` and
+  `--xcode_version_config=//xcode:hermetic_xcode_config`). SDK upload settings come from
   `//tools:s3_bucket`, `s3_endpoint`, `aws_profile` and `ca_bundle` flags.
 - Repository cache caveat: it does not key on the contents of directory
   artifacts. After SDK repositories change content (new SDK archive, changed

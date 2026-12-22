@@ -14,6 +14,10 @@ build:actiond --remote_default_exec_properties=libc=glibc2.39
 # actiond's minimal `env` shim cannot dispatch. The script bootstrap uses bash.
 build:actiond --@rules_python//python/config_settings:bootstrap_impl=script
 
+# Hermetic Apple builds: no host Xcode metadata or tools.
+build:hermetic --repo_env=XAPPLE_HERMETIC=1
+build:hermetic --xcode_version_config=//xcode:hermetic_xcode_config
+
 # Cross-compilation to Apple targets.
 build:macos --platforms=//platforms:macos_arm64
 build:macos --apple_platform_type=macos
