@@ -159,6 +159,10 @@ XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //swift_toolchain:hello_swift --config=actiond --config=macos
 ```
 
+- On a Mac, `//...` also builds the iOS targets (rules_apple transitions them
+  to the iOS platform), so it needs the iPhoneOS SDK archive
+  (`XAPPLE_IPHONEOS_SDK_URL`/`_SHA256` or `osx.ios_from_archive`). Scope the
+  build to a package for macOS-only work.
 - `//tests/app:macos_application_smoke_test` fails under a plain
   `bazel test //...`: the `.app` bundle only exists with `--config=macos`,
   and a macOS target platform has no registered test toolchain. Pre-existing;
@@ -210,9 +214,11 @@ Darwin Swift stdlib from Xcode.
 Working setup:
 
 - Swift 6.4.2 for Linux aarch64 matches Xcode's Swift exactly.
-- Linux `swiftc` runs on actiond once C++ runtime deps are supplied
-  (`swift_toolchain/cxx_runtime.bzl` downloads Ubuntu debs: libstdc++,
-  libgcc_s, ncurses, tinfo, sqlite3, uuid, z).
+- Linux `swiftc` runs on minimal worker userlands: `swift_toolchain_repo`
+  stages a pinned C++ runtime (`swift_toolchain/cxx_runtime.bzl` downloads
+  Ubuntu debs: libstdc++, libgcc_s, ncurses, tinfo, sqlite3, uuid, z) into
+  `usr/lib/swift/linux`, which is on the compiler's RUNPATH and part of the
+  declared inputs.
 - rules_swift's hermetic hook (`swift_tools` + `swift_toolchain(swift_tools = ...)`)
   is used, so the compiler is a declared input.
 - `//swift_toolchain:ios_swift` and `:macos_swift` are registered;

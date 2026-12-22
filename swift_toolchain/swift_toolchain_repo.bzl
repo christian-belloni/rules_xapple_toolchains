@@ -204,6 +204,15 @@ fi
         _stage_missing_toolchain(rctx)
         rctx.symlink(rctx.attr.build_file, "BUILD.bazel")
 
+    # The compiler's RUNPATH includes usr/lib/swift/linux: stage the C++
+    # runtime there so minimal worker userlands (no libstdc++/libgcc_s/ncurses/
+    # sqlite3) can run it. The files are declared inputs via the essentials
+    # filegroup.
+    if rctx.attr.runtime_libs:
+        rctx.execute(["mkdir", "-p", "usr/lib/swift/linux"])
+        rctx.extract(rctx.path(rctx.attr.runtime_libs), output = "cxx_runtime")
+        rctx.execute(["bash", "-c", "cp -a cxx_runtime/. usr/lib/swift/linux/ && rm -rf cxx_runtime"])
+
     # Darwin toolchains do not ship swift-autolink-extract (it is only used
     # for ELF autolinking), but rules_swift requires a label for it.
     if not rctx.path("usr/bin/swift-autolink-extract").exists:
@@ -220,6 +229,11 @@ swift_toolchain_repo = repository_rule(
         "macos_swift_stdlib": attr.label(
             doc = "The Swift standard library directory of the macOS SDK " +
                   "repository (e.g. @macos_sdk//sysroot:usr/lib/swift).",
+        ),
+        "runtime_libs": attr.label(
+            allow_single_file = True,
+            doc = "Archive of C++ runtime libraries staged into " +
+                  "usr/lib/swift/linux (e.g. @xapple_cxx_runtime//:libs.tar.gz).",
         ),
         "sha256": attr.string(),
         "strip_prefix": attr.string(),

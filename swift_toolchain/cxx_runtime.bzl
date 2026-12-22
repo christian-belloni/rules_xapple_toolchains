@@ -37,9 +37,15 @@ def _cxx_runtime_repo_impl(rctx):
                 fail("copying %s failed: %s" % (match, copied.stderr))
 
 
+    # One archive so consumers can take the whole runtime as a single label
+    # (repository rules cannot expand a filegroup).
+    rctx.execute(["tar", "-czf", "libs.tar.gz", "-C", "lib", "."])
+
     rctx.file(
         "BUILD.bazel",
         """
+exports_files(["libs.tar.gz"])
+
 filegroup(
     name = "libs",
     srcs = glob(["lib/*"]),
