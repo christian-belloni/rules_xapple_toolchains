@@ -217,6 +217,30 @@ README), then export the printed `XAPPLE_IPHONEOS_SDK_URL` and
 rules can also pin individual artifacts in MODULE.bazel, and rules_aws'
 `s3_sync` rule uploads Bazel-built artifacts declared in a BUILD file.
 
+## Hermetic builds
+
+`bazelrc.fragment` also provides `--config=hermetic-macos` and
+`--config=hermetic-ios`. They combine the target platform with the hermetic
+settings:
+
+- `XAPPLE_HERMETIC=1`: the SDK repositories fail instead of falling back to
+  the host Xcode, and archive tags must carry a `sha256`.
+- `--xcode_version_config=@rules_xapple_toolchains//xcode:hermetic_xcode_config`:
+  Xcode/SDK version metadata comes from a checked-in configuration instead of
+  the host Xcode. Adjust `//xcode:hermetic_xcode_config`, or pass
+  `--xcode_version` / `--macos_sdk_version` / `--ios_sdk_version`, to match
+  the SDK archives you consume.
+
+The Swift toolchain used on Mac hosts comes from swift.org's pinned macOS
+package, never from the installed Xcode.
+
+Limitation: `--xcode_version_config` cannot be set from `MODULE.bazel`.
+Bazel's default configuration field points at `@local_config_xcode`, and only
+a command-line flag (or a config in `.bazelrc`) can redirect it - the fragment
+does that inside `--config=hermetic`. A root module can also `override_repo`
+the generated `local_config_xcode` repository, but that is an explicit
+MODULE edit as well.
+
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
