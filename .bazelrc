@@ -17,6 +17,10 @@ build:actiond --@rules_python//python/config_settings:bootstrap_impl=script
 # Hermetic Apple builds: no host Xcode metadata or tools.
 build:hermetic --repo_env=XAPPLE_HERMETIC=1
 build:hermetic --xcode_version_config=//xcode:hermetic_xcode_config
+build:hermetic-macos --config=macos
+build:hermetic-macos --config=hermetic
+build:hermetic-ios --config=ios
+build:hermetic-ios --config=hermetic
 
 # Cross-compilation to Apple targets.
 build:macos --platforms=//platforms:macos_arm64

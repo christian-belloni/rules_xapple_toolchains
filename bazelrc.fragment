@@ -11,6 +11,10 @@
 # No host Xcode metadata or tools; combine with the macos/ios configs.
 build:hermetic --repo_env=XAPPLE_HERMETIC=1
 build:hermetic --xcode_version_config=@rules_xapple_toolchains//xcode:hermetic_xcode_config
+build:hermetic-macos --config=macos
+build:hermetic-macos --config=hermetic
+build:hermetic-ios --config=ios
+build:hermetic-ios --config=hermetic
 
 # macOS targets -------------------------------------------------------------
 build:macos --platforms=@rules_xapple_toolchains//platforms:macos_arm64
