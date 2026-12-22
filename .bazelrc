@@ -9,6 +9,14 @@ build:actiond --noremote_cache_compression
 build:actiond --extra_execution_platforms=@llvm//platforms:linux_aarch64
 build:actiond --remote_default_exec_properties=requires-bash=
 build:actiond --remote_default_exec_properties=libc=glibc2.39
+# Swift prints a lot while building textual module interfaces; the default
+# 1 MiB action stderr cap fails the action. -1 means no limit.
+build:actiond --experimental_ui_max_stdouterr_bytes=-1
+# Remote actions cannot share the bazel-out Swift module cache: keep it in the
+# worker's TMPDIR so subsequent actions reuse the compiled interfaces.
+build:actiond --features=swift.use_global_module_cache
+# (separate flag: comma lists are not split)
+build:actiond --features=swift.global_module_cache_uses_tmpdir
 # Unsigned bundles may be built remotely (see the rules_apple patch).
 # rules_python's default launcher starts with `#!/usr/bin/env python3`, which
 # actiond's minimal `env` shim cannot dispatch. The script bootstrap uses bash.

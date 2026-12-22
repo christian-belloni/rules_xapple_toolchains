@@ -39,6 +39,14 @@ build:remote --extra_execution_platforms=@llvm//platforms:linux_aarch64
 build:remote --spawn_strategy=remote
 build:remote --genrule_strategy=remote
 build:remote --remote_local_fallback=false
+# Swift prints a lot while building textual module interfaces; the default
+# 1 MiB action stderr cap fails the action. -1 means no limit.
+build:remote --experimental_ui_max_stdouterr_bytes=-1
+# Remote actions cannot share the bazel-out Swift module cache: keep it in the
+# worker's TMPDIR so subsequent actions reuse the compiled interfaces.
+build:remote --features=swift.use_global_module_cache
+# (separate flag: comma lists are not split)
+build:remote --features=swift.global_module_cache_uses_tmpdir
 # build:remote --remote_executor=grpc://127.0.0.1:8980
 # build:remote --remote_cache=grpc://127.0.0.1:8980
 
