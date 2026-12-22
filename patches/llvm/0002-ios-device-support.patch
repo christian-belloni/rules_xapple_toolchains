@@ -128,8 +128,8 @@
 +        urls = ["file://" + str(mctx.path(archive))]
 +    if not urls:
 +        fail("%s: one of `archive` or `urls` is required" % name)
-+    if mctx.getenv("XAPPLE_HERMETIC") == "1" and not tag.sha256:
-+        fail("%s: sha256 is required in hermetic builds" % name)
++    if not tag.sha256 and mctx.getenv("XAPPLE_ALLOW_UNPINNED_SDK") != "1":
++        fail("%s: sha256 is required (set XAPPLE_ALLOW_UNPINNED_SDK=1 for local development)" % name)
 +    return struct(
 +        sha256 = tag.sha256,
 +        strip_prefix = tag.strip_prefix,

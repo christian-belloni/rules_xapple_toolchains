@@ -42,6 +42,5 @@ device_table_repo = repository_rule(
         "XAPPLE_IPHONEOS_SDK_SHA256",
         "XAPPLE_IPHONEOS_SDK_URL",
     ],
-    local = True,
     doc = "The ibtool device canvas table, read from the iPhoneOS SDK when configured.",
 )

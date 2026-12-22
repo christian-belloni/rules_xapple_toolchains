@@ -14,8 +14,12 @@
 #
 # The root MODULE.bazel of this repository includes the same file.
 
+# The `version` pins the module: the patches below are generated against it,
+# so a consumer resolving another version must not silently get an unpatched
+# module.
 single_version_override(
     module_name = "llvm",
+    version = "0.8.27",
     patch_strip = 1,
     patches = [
         "//patches/llvm:0001-resource-directory-placeholder.patch",
@@ -25,12 +29,14 @@ single_version_override(
 
 single_version_override(
     module_name = "apple_support",
+    version = "2.14.0",
     patch_strip = 1,
     patches = ["//patches/apple_support:0001-drop-requires-darwin.patch"],
 )
 
 single_version_override(
     module_name = "rules_apple",
+    version = "5.5.0",
     patch_strip = 1,
     patches = [
         "//patches/rules_apple:0001-linux-execution.patch",
@@ -47,12 +53,14 @@ single_version_override(
 
 single_version_override(
     module_name = "rules_python",
+    version = "2.5.2",
     patch_strip = 1,
     patches = ["//patches/rules_python:0001-no-env-interpreter.patch"],
 )
 
 single_version_override(
     module_name = "rules_swift",
+    version = "4.5.0",
     patch_strip = 1,
     patches = [
         "//patches/rules_swift:0001-darwin-support.patch",

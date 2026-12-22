@@ -13,7 +13,11 @@ prebuilt = use_extension(
     "@rules_xapple_toolchains//tools:prebuilt_tools.bzl",
     "prebuilt_tools",
 )
-prebuilt.tool(name = "xapple_tools", version = "0.0.2")
+prebuilt.tool(
+    name = "xapple_tools",
+    version = "0.0.24",
+    sha256s = {"aarch64-apple-darwin": "..."},
+)
 use_repo(prebuilt, "xapple_tools")
 ```
 """
@@ -83,6 +87,8 @@ def _prebuilt_tool_repository_impl(rctx):
             if not version:
                 fail("Either `urls` or `version` must be set for prebuilt_tools.tool()")
             url = url_template.format(version = version, triple = triple, tool = artifact)
+            if not rctx.attr.sha256s.get(triple):
+                fail("sha256s[%s] is required for released prebuilt tools" % triple)
         sha256 = rctx.attr.sha256s.get(triple, "")
         destination = "bin/" + triple
         rctx.download_and_extract(url = url, sha256 = sha256, output = destination)

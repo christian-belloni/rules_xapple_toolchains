@@ -120,7 +120,7 @@ either by URL or directly as a file in your workspace:
 osx = use_extension("@llvm//extensions:osx.bzl", "osx")
 osx.ios_from_archive(
     archive = "//third_party:iPhoneOS.sdk.tar.gz",
-    # sha256 = "...",  # optional
+    sha256 = "...",  # required (XAPPLE_ALLOW_UNPINNED_SDK=1 for local dev only)
 )
 use_repo(osx, "ios_sdk")
 ```
