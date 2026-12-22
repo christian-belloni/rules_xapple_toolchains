@@ -2,6 +2,20 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.0.24
+- Hermetic Mac-host builds: `--config=hermetic-macos` / `--config=hermetic-ios`
+  (from `bazelrc.fragment`) disable host Xcode metadata and tools, require
+  sha256 on SDK archives, and fail instead of falling back to the host SDK.
+  `--xcode_version_config` selects the checked-in
+  `//xcode:hermetic_xcode_config`.
+- The Darwin Swift toolchain comes from swift.org's pinned macOS package
+  instead of the installed Xcode, and Darwin-exec Swift toolchains are
+  registered for macOS and iOS device.
+- A Darwin aarch64 exec platform is declared for hermetic-llvm, so Mac hosts
+  use the hermetic cc toolchain instead of Xcode's clang.
+- `osx.frameworks(all = True)` keeps the framework-conditional headers
+  (`device/` for IOKit, `libDER`, Tcl/Tk, cups).
+
 ## 0.0.23
 - `sdk_upload` passes a CA bundle to the hermetic AWS CLI: set
   `//tools:ca_bundle` (or `AWS_CA_BUNDLE`), or on macOS let the script derive

@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.23`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.0.24`.
 
 Known gaps:
 
@@ -269,8 +269,11 @@ Constraints:
   when set, else `minimum_os_version` on the `swift_toolchain` (18.0 iOS,
   14.0 macOS).
 
-## Recent additions (0.0.14 - 0.0.23)
+## Recent additions (0.0.14 - 0.0.24)
 
+- `--config=hermetic-macos` / `--config=hermetic-ios` build without host
+  Xcode metadata or tools; the Darwin Swift toolchain comes from swift.org's
+  pinned macOS package.
 - `sdk_upload` supplies a CA bundle to the hermetic AWS CLI
   (`//tools:ca_bundle`/`AWS_CA_BUNDLE`, derived from the macOS keychain when
   unset).
