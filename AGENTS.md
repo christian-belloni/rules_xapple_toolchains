@@ -134,6 +134,10 @@ Open work:
   --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
   On this Mac Docker publishes the port on IPv6 only, so use `localhost`
   (not `127.0.0.1`) in Bazel URLs.
+- Validating on a remote Linux worker from a Mac needs
+  `--extra_toolchains=//swift_toolchain:macos_swift_x86_64` (and the iOS one):
+  with the Darwin toolchains registered, the host execution platform wins
+  over `--extra_execution_platforms` and actions run locally.
 - NativeLink routes actions by platform properties only (the scheduler's
   `supported_platform_properties` types them; workers advertise them; actions
   request them with `--remote_default_exec_properties`). On a fleet with
