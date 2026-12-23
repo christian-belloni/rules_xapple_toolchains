@@ -165,6 +165,10 @@ Open work:
 cargo test --manifest-path tools/Cargo.toml
 bazel test //tools/...
 bazel build --config=macos //...
+# Foundation import tests (need a packaged SDK; all frameworks covers the
+# framework closure):
+BAZEL_MACOS_ALL_FRAMEWORKS=1 bazel test --config=macos //tests/swift_foundation:foundation_compiles_test
+BAZEL_MACOS_ALL_FRAMEWORKS=1 bazel test --config=macos //tests/objc_foundation:objc_foundation_compiles_test
 bazel build //examples/macos_app_resources:HelloImageset --config=actiond --config=macos
 XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //examples/ios_app:HelloIOS --config=actiond --config=ios

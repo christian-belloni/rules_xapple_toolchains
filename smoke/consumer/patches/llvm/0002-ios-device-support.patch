@@ -58,7 +58,7 @@
  
 --- a/extensions/osx.bzl
 +++ b/extensions/osx.bzl
-@@ -4,6 +4,14 @@
+@@ -4,6 +4,16 @@
  
  # Opinionated list of frameworks for minimal macOS SDK.
  _DEFAULT_FRAMEWORKS = [
@@ -70,10 +70,12 @@
 +    "CoreServices",
 +    # CoreServices' CarbonCore headers include DiskArbitration.
 +    "DiskArbitration",
++    # DiskArbitration headers include IOKit.
++    "IOKit",
      "CoreFoundation",
      "Foundation",
      "Kernel",
-@@ -38,11 +46,18 @@
+@@ -38,11 +48,18 @@
          elif module_source:
              dependency_source = module_source
  
@@ -92,7 +94,7 @@
          return dependency_source
  
      fail("Missing osx.from_archive(...): osx.from_host() and BAZEL_MACOS_USE_HOST_SDK=1 only apply when Bazel is running on macOS")
-@@ -68,6 +83,8 @@
+@@ -68,6 +85,8 @@
      if not sdk_usr_lib.exists:
          fail("Host macOS SDK is missing usr/lib: {}".format(sdk_path))
  
@@ -101,10 +103,11 @@
      rctx.symlink(sdk_path.get_child("SDKSettings.json"), "sysroot/SDKSettings.json")
      rctx.symlink(sdk_path.get_child("System"), "sysroot/System")
      rctx.symlink(sdk_path.get_child("usr"), "sysroot/usr")
-@@ -97,21 +114,94 @@
+@@ -96,22 +115,95 @@
+     environ = ["DEVELOPER_DIR", "XCODE_VERSION"],
      local = True,
  )
- 
++
 +def _ios_sdk_stub_repository_impl(rctx):
 +    rctx.file("BUILD.bazel", """fail(\"\"\"The iPhoneOS SDK is not configured.
 +
@@ -149,7 +152,7 @@
 +        module_archives = [tag for tag in mod.tags.ios_from_archive]
 +        if len(module_archives) > 1:
 +            fail("Only 1 osx.ios_from_archive(...) tag is allowed per module")
-+
+ 
 +        if not module_archives:
 +            continue
 +
@@ -196,7 +199,7 @@
      frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
      if frameworks_env:
          frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
-@@ -125,10 +215,15 @@
+@@ -125,10 +217,15 @@
  
      includes = [
          # Clang reads the SDK version from this file and records it in the
@@ -213,7 +216,7 @@
      ]
  
      if experimental_include_all_sdk_libs:
-@@ -149,9 +244,14 @@
+@@ -149,9 +246,14 @@
      for library in libraries:
          includes.append("usr/lib/%s*" % library)
  
@@ -231,7 +234,7 @@
  
      # The following directories are unused, deprecated, or private headers.
      # These components:
-@@ -159,17 +259,16 @@
+@@ -159,17 +261,16 @@
      # - Belong to legacy, internal, or low-level subsystems not used in typical builds
      # - May require entitlements or special privileges to use
      excludes = [
@@ -251,7 +254,7 @@
          "usr/include/default_pager/**",
          "usr/include/EndpointSecurity/**",
          "usr/include/libexslt/**",
-@@ -211,17 +310,26 @@
+@@ -211,17 +312,26 @@
          "usr/lib/libtk*",
      ]
  
@@ -288,7 +291,7 @@
      if sdk_source.kind == "host":
          _host_macos_sdk_repository(
              name = "macos_sdk",
-@@ -229,7 +337,7 @@
+@@ -229,7 +339,7 @@
              includes = includes,
          )
      else:
@@ -297,7 +300,7 @@
          archive_kwargs = {
              "name": "macos_sdk",
              "files": {
-@@ -238,6 +346,7 @@
+@@ -238,6 +348,7 @@
              "sha256": from_archive.sha256,
              "includes": includes,
              "excludes": excludes,
@@ -305,7 +308,7 @@
              "strip_prefix": from_archive.strip_prefix,
              "urls": from_archive.urls,
          }
-@@ -254,6 +363,79 @@
+@@ -254,6 +365,79 @@
                  **archive_kwargs
              )
  
@@ -385,7 +388,7 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -262,7 +444,11 @@
+@@ -262,7 +446,11 @@
  
  _frameworks_tag = tag_class(
      attrs = {
@@ -398,7 +401,7 @@
      },
  )
  
-@@ -276,12 +462,29 @@
+@@ -276,12 +464,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
@@ -432,7 +435,7 @@
      },
  )
  
-@@ -295,6 +498,7 @@
+@@ -295,6 +500,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,
