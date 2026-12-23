@@ -261,9 +261,16 @@ the system (Chrome accepts them) also work for the upload. Set
 `ca_bundle`/`AWS_CA_BUNDLE` to override it, for example with only your
 corporate CA.
 
-Command-line flags to `sdk_upload` still override them, and the AWS CLI reads
-the credentials for the profile from `~/.aws` or the environment - Bazel's own
-`--credential_helper` only applies to its downloader.
+Command-line flags to `sdk_upload` still override them, and AWS credentials
+never enter the build: the upload reads them from the environment, `~/.aws`
+(a `credential_process` or SSO profile works too), or - on macOS - the
+keychain (it writes a private temporary credentials file for the run).
+Before packaging it validates them with a cheap call (`sts
+get-caller-identity`, or `s3api head-bucket` for stores without STS) and fails
+fast with hints for missing or rejected credentials, expired tokens, IAM
+permissions, a missing bucket, an untrusted CA or an unreachable endpoint;
+`--no-check` skips that. Bazel's own `--credential_helper` only applies to its
+downloader.
 
 Downloading an `s3://` URL goes through Bazel's downloader, so add rules_s3 to
 your MODULE.bazel and configure its credential helper (see the rules_s3
