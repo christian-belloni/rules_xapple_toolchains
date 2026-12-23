@@ -2,6 +2,12 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.6 (2026-12-23)
+- SwiftUI macros (`@State`, ...) expand on Linux executors through the
+  OpenAppleMacros plugin server (prebuilt static Linux binary, v1.5.0),
+  wired as `-external-plugin-path` with empty `lib<Module>Macros.so` module
+  markers. Apple's macro plugins are macOS dylibs and cannot run there.
+
 ## 0.1.5 (2026-12-23)
 - The macOS SDK view keeps `usr/include/Spatial` and `libSpatial.tbd` when
   every framework is staged. SwiftUI's interface imports Spatial, and the

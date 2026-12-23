@@ -1,14 +1,16 @@
 # rules_xapple_toolchains
 
-Bazel toolchains for cross-compiling and bundling Apple targets from a
-non-Apple host (Linux), built on top of
+Bazel toolchains for building and bundling Apple targets (macOS, iOS) with
+hermetic execution, built on top of
 [hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) and
 [rules_apple](https://github.com/bazelbuild/rules_apple).
 
-The goal is that `macos_application` and `ios_application` targets - Swift
-included - build without a Mac. A Mac is only needed to produce a portable,
-self-hostable SDK tarball when you want to pin a specific Xcode SDK instead of
-hermetic-llvm's default Apple CDN download.
+The scope is hermetic execution: every tool, SDK and runtime is a declared
+input, so `macos_application` and `ios_application` targets - Swift
+included - build without a Mac. Linux executors are supported as well. A Mac
+is only needed to produce a portable, self-hostable SDK tarball when you want
+to pin a specific Xcode SDK instead of hermetic-llvm's default Apple CDN
+download.
 
 ## Status
 

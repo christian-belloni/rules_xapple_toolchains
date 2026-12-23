@@ -6,6 +6,21 @@ load("@rules_apple//apple:macos.bzl", "macos_application")
 
 package(default_visibility = ["//visibility:public"])
 
+# Empty `lib<Module>Macros.so` markers: swiftc registers each module as a macro
+# plugin and delegates expansion to the OpenAppleMacros plugin server. Apple's
+# own plugins are macOS dylibs and cannot run on Linux executors.
+genrule(
+    name = "open_apple_macros_plugins",
+    outs = [
+        "open_apple_macros_plugins/libFoundationMacros.so",
+        "open_apple_macros_plugins/libFoundationModelsMacros.so",
+        "open_apple_macros_plugins/libPreviewsMacros.so",
+        "open_apple_macros_plugins/libSwiftDataMacros.so",
+        "open_apple_macros_plugins/libSwiftUIMacros.so",
+    ],
+    cmd = "touch $(OUTS)",
+)
+
 # The Linux Swift compiler and everything it needs at action time. rules_swift
 # derives the toolchain root from `swift_driver`, so no string path is needed.
 swift_tools(
@@ -297,6 +312,8 @@ xapple_swift_toolchain(
 
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored_linux",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "darwin_arm64",
     exec_cpu = "x86_64",
     exec_os = "linux",
@@ -317,6 +334,8 @@ xapple_swift_toolchain(
 
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored_linux_aarch64",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "darwin_arm64",
     exec_cpu = "aarch64",
     exec_os = "linux",
@@ -327,6 +346,8 @@ xapple_swift_toolchain(
 
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored_linux_aarch64",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "ios_arm64",
     exec_cpu = "aarch64",
     exec_os = "linux",
@@ -337,6 +358,8 @@ xapple_swift_toolchain(
 
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored_linux",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "ios_arm64",
     exec_cpu = "x86_64",
     exec_os = "linux",

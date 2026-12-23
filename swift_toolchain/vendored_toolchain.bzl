@@ -9,7 +9,9 @@ def xapple_swift_toolchain(
         swift_tools,
         exec_cpu,
         exec_os,
-        target_os):
+        target_os,
+        macro_plugin_server = None,
+        macro_plugin_markers = []):
     """Declares a Swift toolchain backed by an xcode_stage repository.
 
     Args:
@@ -20,7 +22,17 @@ def xapple_swift_toolchain(
       exec_cpu: The execution platform CPU.
       exec_os: The execution platform OS.
       target_os: The target platform OS.
+      macro_plugin_server: Optional clean-room macro plugin server for Linux
+        executors (e.g. OpenAppleMacrosServer).
+      macro_plugin_markers: Empty lib<Module>Macros.so files registering the
+        modules the server implements.
     """
+    extra = {}
+    if macro_plugin_server:
+        extra = {
+            "macro_plugin_markers": macro_plugin_markers,
+            "macro_plugin_server": macro_plugin_server,
+        }
     swift_toolchain(
         name = name,
         cpu = cpu,
@@ -34,6 +46,7 @@ def xapple_swift_toolchain(
         swift_tools = swift_tools,
         default_unsupported_features = ["swift._supports_const_gather_protocols_list"],
         exec_os = exec_os,
+        **extra
     )
 
     native.toolchain(

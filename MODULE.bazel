@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.1.5",
+    version = "0.1.6",
     # The public API is declared in docs/api-stability.md. Bump only for
     # breaking changes that cannot be expressed as a version change.
     compatibility_level = 1,
@@ -71,7 +71,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.1.5",
+    version = "0.1.6",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {
@@ -88,6 +88,28 @@ prebuilt.tool(
     ],
 )
 use_repo(prebuilt, "xapple_tools")
+
+# Clean-room implementations of Apple's Swift macro plugins (SwiftUI's
+# @State, ...) as static Linux executables. The Swift toolchain delegates
+# macro expansion to this server on Linux executors.
+prebuilt.tool(
+    name = "open_apple_macros",
+    artifact = "OpenAppleMacrosServer",
+    tool = "OpenAppleMacrosServer",
+    triples = [
+        "aarch64-unknown-linux-musl",
+        "x86_64-unknown-linux-musl",
+    ],
+    urls = {
+        "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
+        "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz",
+    },
+    sha256s = {
+        "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
+        "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5",
+    },
+)
+use_repo(prebuilt, "open_apple_macros")
 
 # Hermetic AWS CLI for //tools:sdk_upload.
 aws = use_extension("@rules_aws//aws:extensions.bzl", "aws")

@@ -1,9 +1,11 @@
 import SwiftUI
 
 // SwiftUI's interface imports framework overlays (and their Clang modules)
-// beyond the Foundation chain, so the test fails when an SDK view is
-// incomplete - for example a Swift overlay whose ObjC module is missing.
+// beyond the Foundation chain, and @State expands through the SwiftUI macro
+// plugin - which must be provided by a clean-room server on Linux executors.
 public struct HelloView: View {
+    @State private var counter = 0
+
     public init() {}
 
     public var body: some View {

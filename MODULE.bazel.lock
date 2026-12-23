@@ -258,7 +258,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "6vLvMTSQOBlxIg7YG2alH8twpSWeeMU66g1RZWqt8lQ=",
-        "usagesDigest": "jIUk9b9/YTsXToB3o6R/l7LrN3yJT9hIplEfiQspQXk=",
+        "usagesDigest": "CghweT0KveDgx07ZPq25vnviOmiGkuBChQZ5dYF1A44=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -266,7 +266,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.1.5",
+              "version": "0.1.6",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -280,6 +280,27 @@
                 "aarch64-unknown-linux-musl": "31559434e40bcc03aeae851a25a75a5c2733b9a443959cd216ba74f7601a87b8",
                 "x86_64-apple-darwin": "0106cbd8cff7f4d19a7f49887fc3505feadd548e07a5ec1c76b26d9cdee6f7ca",
                 "x86_64-unknown-linux-musl": "2bac628932112d871dcdbab045bdbc7832cfb17a963090f3c1010477e5affe46"
+              }
+            }
+          },
+          "open_apple_macros": {
+            "repoRuleId": "@@//tools:prebuilt_tools.bzl%prebuilt_tool_repository",
+            "attributes": {
+              "artifact": "OpenAppleMacrosServer",
+              "tool": "OpenAppleMacrosServer",
+              "version": "",
+              "triples": [
+                "aarch64-unknown-linux-musl",
+                "x86_64-unknown-linux-musl"
+              ],
+              "urls": {
+                "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
+                "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz"
+              },
+              "url_template": "",
+              "sha256s": {
+                "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
+                "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5"
               }
             }
           }
@@ -380,7 +401,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "5GLIyQdfuMle+goIQpcQZRSGzjwQzalLE745QNUEeTU=",
+        "usagesDigest": "I1A+dvUiIoyW+oEK+Gbo2QfVA2ZWIgc+MIBR7sgri+Q=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"
