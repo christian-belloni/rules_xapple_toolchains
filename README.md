@@ -272,6 +272,110 @@ README), then export the printed `XAPPLE_IPHONEOS_SDK_URL` and
 rules can also pin individual artifacts in MODULE.bazel, and rules_aws'
 `s3_sync` rule uploads Bazel-built artifacts declared in a BUILD file.
 
+## Tutorial: consuming an SDK uploaded to S3
+
+The complete flow: package and upload on a Mac, then consume from any host.
+
+### 1. Package and upload (on a Mac)
+
+```sh
+bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
+  --bucket s3://my-bucket/sdks --package --sdk all
+```
+
+`--sdk all` packages and uploads both SDKs (use `iphoneos` or `macosx` for
+one). Each upload prints its URL, sha256 and the `MODULE.bazel` snippet to
+paste, for example:
+
+```starlark
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.ios_from_archive(
+    urls = ["s3://my-bucket/sdks/iPhoneOS.sdk.tar.gz"],
+    sha256 = "<sha256 printed by the upload>",
+    strip_prefix = "iPhoneOS.sdk",
+)
+use_repo(osx, "ios_sdk")
+```
+
+The macOS one uses `osx.from_archive(...)` and `strip_prefix = "MacOSX.sdk"`
+with `use_repo(osx, "macos_sdk")`.
+
+### 2. MODULE.bazel
+
+```starlark
+module(name = "my_app")
+
+bazel_dep(name = "rules_xapple_toolchains", version = "<version>")
+archive_override(
+    module_name = "rules_xapple_toolchains",
+    urls = ["https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/v<version>/rules_xapple_toolchains-<version>.tar.gz"],
+    integrity = "sha256-...",
+)
+
+# Patched modules: vendor overrides.MODULE.bazel and patches/, or include the
+# release's overrides-archive.MODULE.bazel instead.
+include("//:overrides.MODULE.bazel")
+
+# Toolchain registrations (needed on Bazel 10, and for Linux Swift).
+include("//:toolchains.MODULE.bazel")
+
+# Bazel downloads s3:// URLs with its own downloader.
+bazel_dep(name = "rules_s3", version = "<version>")
+
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.from_archive(
+    urls = ["s3://my-bucket/sdks/MacOSX.sdk.tar.gz"],
+    sha256 = "<sha256>",
+    strip_prefix = "MacOSX.sdk",
+)
+osx.ios_from_archive(
+    urls = ["s3://my-bucket/sdks/iPhoneOS.sdk.tar.gz"],
+    sha256 = "<sha256>",
+    strip_prefix = "iPhoneOS.sdk",
+)
+use_repo(osx, "ios_sdk", "macos_sdk")
+```
+
+Configure rules_s3's credential helper as its README describes (or use a
+`--downloader_config` rewrite to an HTTP gateway). The macOS SDK is always
+required; the iPhoneOS SDK is added on top for iOS targets.
+
+### 3. .bazelrc
+
+```text
+try-import %workspace%/bazelrc.fragment
+
+# Target platform
+build --config=macos
+# build --config=ios
+
+# Remote execution (Linux executors)
+build:remote --remote_executor=grpcs://<executor>
+build:remote --remote_cache=grpcs://<executor>
+build:remote --remote_instance_name=main
+build:remote --remote_default_exec_properties=OSFamily=Linux
+build:remote --remote_default_exec_properties=container-image=<worker image>
+
+# Swift on Linux executors: select the vendored toolchains
+build --extra_toolchains=@rules_xapple_toolchains//swift_toolchain:macos_swift_toolchain_vendored_linux_toolchain
+build --extra_toolchains=@rules_xapple_toolchains//swift_toolchain:ios_swift_toolchain_vendored_linux_toolchain
+```
+
+On a Mac host use the `..._vendored_toolchain` instances instead (no
+`_linux`); the `_linux` variants match Linux execution platforms.
+
+### 4. Build
+
+```sh
+bazel build --config=remote --config=macos //:MyMacApp
+bazel build --config=remote --config=ios   //:MyIOSApp
+```
+
+Supported configurations are macOS alone or macOS + iPhoneOS; there is no
+standalone iOS setup. `XAPPLE_IPHONEOS_SDK_URL`/`_SHA256` (and the macOS
+equivalents) work instead of the archive tags when you prefer environment
+variables.
+
 ## Hermetic builds
 
 `bazelrc.fragment` also provides `--config=hermetic-macos` and
