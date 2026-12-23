@@ -1,9 +1,14 @@
 #!/bin/bash
-# Uploads a packaged SDK archive to S3 and prints the environment that makes
+# Uploads an SDK archive to S3 and prints the MODULE.bazel snippet that makes
 # the toolchain consume it (see the README).
 #
 # Run on a Mac (the SDK archives are Mac-only to produce):
 #
+#   # Package the iPhoneOS SDK and upload it in one step:
+#   bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
+#     --bucket s3://my-bucket/sdks --package --sdk iphoneos
+#
+#   # Or upload an already packaged archive:
 #   bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
 #     --bucket s3://my-bucket/sdks --file dist/iphoneos.sdk.tar.gz
 #
@@ -60,33 +65,63 @@ fi
 if [[ -n "${AWS_CA_BUNDLE:-}" ]]; then
   export AWS_CA_BUNDLE
 fi
-trap 'if [[ -n "$ca_bundle_tmp" ]]; then rm -f "$ca_bundle_tmp"; fi' EXIT
+package_dir=""
+trap 'if [[ -n "$ca_bundle_tmp" ]]; then rm -f "$ca_bundle_tmp"; fi; if [[ -n "$package_dir" ]]; then rm -rf "$package_dir"; fi' EXIT
 
 bucket="${S3_BUCKET:-}"
 file=""
+package=false
+device_table=""
 sdk="iphoneos"
 endpoint="${S3_ENDPOINT:-}"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --bucket) bucket="$2"; shift 2 ;;
-    --file) file="$2"; shift 2 ;;
-    --sdk) sdk="$2"; shift 2 ;;
+    --device-table) device_table="$2"; shift 2 ;;
     --endpoint-url) endpoint="$2"; shift 2 ;;
+    --file) file="$2"; shift 2 ;;
+    --package) package=true; shift ;;
+    --sdk) sdk="$2"; shift 2 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-if [[ -z "$bucket" || -z "$file" ]]; then
-  echo "usage: sdk_upload --bucket s3://bucket/prefix --file <sdk.tar.gz> [--sdk iphoneos|macosx] [--endpoint-url URL]" >&2
+usage="usage: sdk_upload --bucket s3://bucket/prefix (--package [--device-table <json>] | --file <sdk.tar.gz>) [--sdk iphoneos|macosx] [--endpoint-url URL]"
+if [[ -z "$bucket" ]]; then
+  echo "$usage" >&2
   exit 2
 fi
-if [[ ! -f "$file" ]]; then
-  echo "error: $file does not exist" >&2
-  exit 1
+if $package && [[ -n "$file" ]]; then
+  echo "error: --package and --file are mutually exclusive" >&2
+  exit 2
+fi
+if ! $package && [[ -z "$file" ]]; then
+  echo "$usage" >&2
+  exit 2
 fi
 case "$sdk" in
   iphoneos | macosx) ;;
   *) echo "unknown sdk: $sdk (expected iphoneos or macosx)" >&2; exit 2 ;;
 esac
+
+if $package; then
+  packager=$(find_runfile tools/make_macos_sdk_tarball.sh || true)
+  if [[ -z "$packager" ]]; then
+    echo "error: tools/make_macos_sdk_tarball.sh is not in runfiles" >&2
+    exit 1
+  fi
+  package_dir=$(mktemp -d "${TMPDIR:-/tmp}/xapple-sdk.XXXXXX")
+  file="$package_dir/$sdk.sdk.tar.gz"
+  package_args=(--platform "$sdk" --output "$file")
+  if [[ -n "$device_table" ]]; then
+    package_args+=(--device-table "$device_table")
+  fi
+  echo "packaging $sdk SDK into $file" >&2
+  "$packager" "${package_args[@]}"
+fi
+if [[ ! -f "$file" ]]; then
+  echo "error: $file does not exist" >&2
+  exit 1
+fi
 find_aws() {
   local runfiles=""
   if [[ -n "${RUNFILES_DIR:-}" ]]; then
@@ -124,13 +159,30 @@ else
   "$aws" s3 cp "$file" "$key"
 fi
 
+if [[ "$sdk" == "iphoneos" ]]; then
+  archive_tag="ios_from_archive"
+  consume_repo="ios_sdk"
+  strip_prefix="iPhoneOS.sdk"
+else
+  archive_tag="from_archive"
+  consume_repo="macos_sdk"
+  strip_prefix="MacOSX.sdk"
+fi
+
 cat <<EOF
 uploaded $file -> $key
 
-Consume it by pointing the toolchain at the S3 object:
-  export ${env_prefix}_URL=$key
-  export ${env_prefix}_SHA256=$sha256
+Add this to your MODULE.bazel to consume it:
 
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.${archive_tag}(
+    urls = ["$key"],
+    sha256 = "$sha256",
+    strip_prefix = "$strip_prefix",
+)
+use_repo(osx, "$consume_repo")
+
+The environment equivalent is ${env_prefix}_URL / ${env_prefix}_SHA256.
 Bazel downloads s3:// URLs through its downloader: add rules_s3 to your
 MODULE.bazel and configure its credential helper (see the rules_s3 README).
 EOF

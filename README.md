@@ -224,10 +224,20 @@ hermetically by the rules_aws toolchain (`@aws//:aws`), so nothing has to be
 installed (a system `aws` is only used outside of Bazel):
 
 ```sh
+# Package the iPhoneOS SDK and upload it in one step.
+bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
+  --bucket s3://my-bucket/sdks --package --sdk iphoneos
+
+# Or upload an already packaged archive.
 bazel run @rules_xapple_toolchains//tools:sdk_upload -- \
   --bucket s3://my-bucket/sdks \
   --file dist/iphoneos.sdk.tar.gz
 ```
+
+`--package` invokes the SDK packaging (optionally with `--device-table
+<json>`); after the upload the tool prints the `MODULE.bazel` snippet that
+consumes the object (`osx.ios_from_archive(...)` or `osx.from_archive(...)`
+with the URL, sha256 and strip prefix).
 
 The upload reads its defaults from Bazel flags, so `.bazelrc` can configure it:
 

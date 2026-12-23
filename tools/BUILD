@@ -43,6 +43,7 @@ sh_binary(
     srcs = ["sdk_upload.sh"],
     data = [
         ":sdk_config",
+        "make_macos_sdk_tarball.sh",
         "@aws//:aws",
     ],
     tags = ["manual"],
