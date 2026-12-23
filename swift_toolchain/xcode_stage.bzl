@@ -46,7 +46,10 @@ def _xcode_stage_repo_impl(rctx):
 
     # The Xcode Swift resource directory (clang headers, shims, host runtime,
     # platform modules), packaged as usr/lib/xcode-swift.
-    xcode_swift = sdk.get_child("usr").get_child("lib").get_child("xcode-swift")
+    resource_sdk = sdk
+    if rctx.attr.swift_resource_sdk:
+        resource_sdk = _sdk_root(rctx, rctx.path(rctx.attr.swift_resource_sdk))
+    xcode_swift = resource_sdk.get_child("usr").get_child("lib").get_child("xcode-swift")
     if not xcode_swift.exists:
         fail("{} has no usr/lib/xcode-swift; package the SDK with the Swift resource directory".format(rctx.attr.sdk))
     toolchain_usr = "{}/Toolchains/XcodeDefault.xctoolchain/usr".format(developer)
@@ -69,6 +72,11 @@ xcode_stage = repository_rule(
         "platform": attr.string(
             default = "MacOSX",
             doc = "The platform whose SDK is staged (MacOSX, iPhoneOS).",
+        ),
+        "swift_resource_sdk": attr.label(
+            allow_single_file = True,
+            doc = "SDK to take the Xcode Swift resource directory from; " +
+                  "defaults to the staged SDK (the resource dir is shared).",
         ),
         "sdk": attr.label(
             allow_single_file = True,

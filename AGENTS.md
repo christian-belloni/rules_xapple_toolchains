@@ -97,6 +97,9 @@ Open work:
   --memory-mib=8192`): the default 512 MiB OOM-kills Swift compiles, which
   looks like a hung action.
 - Xcode 27.2 / Swift 6.4.2 on the Mac.
+- Supported SDK configurations: macOS alone, or macOS + iPhoneOS. The macOS
+  SDK is always required (the Swift toolchain reads the shared Xcode resource
+  directory from it); there is no standalone iOS configuration.
 - iPhoneOS SDK is Mac-only to produce and not redistributable:
   `tools/make_macos_sdk_tarball.sh --platform iphoneos --output dist/iPhoneOS.sdk.tar.gz`,
   then set `XAPPLE_IPHONEOS_SDK_URL`/`XAPPLE_IPHONEOS_SDK_SHA256` or use

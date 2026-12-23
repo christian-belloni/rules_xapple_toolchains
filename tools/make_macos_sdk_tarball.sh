@@ -19,11 +19,13 @@ set -euo pipefail
 platform="macosx"
 output=""
 device_table=""
+include_xcode_swift=1
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --platform) platform="$2"; shift ;;
     --output) output="$2"; shift ;;
     --device-table) device_table="$2"; shift ;;
+    --no-xcode-swift) include_xcode_swift=0; shift ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -78,7 +80,7 @@ fi
 # build the SDK's Darwin modules; kept apart from the SDK's own standard
 # library so the two are never mixed.
 toolchain_swift_root="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift"
-if [[ -d "$toolchain_swift_root" ]]; then
+if [[ -d "$toolchain_swift_root" && "$include_xcode_swift" == "1" ]]; then
   xcode_swift="$staging_dir/$sdk_name/usr/lib/xcode-swift"
   mkdir -p "$xcode_swift"
   # The complete Xcode Swift resource directory (clang headers, shims, host

@@ -17,7 +17,7 @@ hermetic-llvm's default Apple CDN download.
 - On Linux executors, C/ObjC Apple targets and plain Swift libraries build;
   Foundation-importing Swift builds through the vendored Swift toolchain
   described under [Swift on Linux](#swift-on-linux) (validated on an x86_64
-  remote worker for a macOS target).
+  remote worker for macOS and iOS targets).
 - The resulting `.app` matches a native rules_apple build except for the code
   signature (signing is not implemented yet) and Xcode/SDK metadata fields in
   `Info.plist`.
@@ -174,7 +174,9 @@ macOS-only builds work without an SDK archive.
 The macOS SDK repository materialized by hermetic-llvm is shared: both the
 C/C++ toolchain and the Swift toolchain read the Swift standard library from
 it (`@macos_sdk//sysroot:usr/lib/swift`), so the SDK is configured and
-extracted once.
+extracted once. The Xcode Swift resource directory is packaged only in the
+macOS SDK archive (`package_sdks` passes `--no-xcode-swift` for iPhoneOS), so
+the two archives don't duplicate it.
 
 Underneath, `tools/make_macos_sdk_tarball.sh` in the module packages the host
 Xcode's SDK into a deterministic, self-hostable archive and prints the
@@ -206,8 +208,11 @@ osx.frameworks(all = True)
 or set `BAZEL_MACOS_ALL_FRAMEWORKS=1`.
 
 
-For iOS device builds, package the iPhoneOS SDK the same way and point the
-llvm module at it (the SDK cannot be redistributed):
+The macOS SDK is always required. iOS device builds add the iPhoneOS SDK on
+top of it - there is no standalone iOS configuration: configure the macOS SDK
+(hermetic-llvm's Apple CDN default or an archive) and then package the
+iPhoneOS SDK the same way and point the llvm module at it (the SDK cannot be
+redistributed):
 
 ```sh
 bazel run @rules_xapple_toolchains//tools:package_sdks -- --platform iphoneos

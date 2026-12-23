@@ -56,8 +56,15 @@ case "$platform" in
   *) echo "unknown platform: $platform" >&2; exit 2 ;;
 esac
 for sdk_platform in "${platforms[@]}"; do
+  extra=()
+  # The Swift toolchain reads the Xcode resource directory from the macOS
+  # SDK for every target, so the iPhoneOS archive does not carry it.
+  if [[ "$sdk_platform" == "iphoneos" ]]; then
+    extra+=(--no-xcode-swift)
+  fi
   "$(resolve_runfile tools/make_macos_sdk_tarball.sh)" \
     --platform "$sdk_platform" \
     --device-table "$device_table" \
+    "${extra[@]}" \
     --output "$output_dir/$sdk_platform.sdk.tar.gz"
 done

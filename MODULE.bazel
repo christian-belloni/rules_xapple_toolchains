@@ -222,6 +222,11 @@ xcode_stage(
     name = "xcode_stage_macos",
     sdk = "@macos_sdk//sysroot",
 )
+xcode_stage(
+    name = "xcode_stage_ios",
+    platform = "iPhoneOS",
+    sdk = "@ios_sdk//sysroot",
+)
 
 # The vendored toolchain copies this LLVM prebuilt into the staged Xcode bin.
 # Map the prebuilt matching the client host (repository rules run there).
