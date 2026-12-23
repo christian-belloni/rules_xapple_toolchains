@@ -149,7 +149,8 @@ bazel run @rules_xapple_toolchains//tools:package_sdks -- \
 
 Options: `--platform iphoneos|macosx|all` (default `all`), `--output-dir
 <dir>` (default `dist`), `--device-table <path>` (default
-`<output-dir>/ibtool_devices.json`).
+`<output-dir>/ibtool_devices.json`), `--archive-format gz|zst` (default `gz`;
+`zst` is multithreaded and much faster for these multi-GB archives).
 
 The packaged archive can also be referenced without environment variables,
 either by URL or directly as a file in your workspace:

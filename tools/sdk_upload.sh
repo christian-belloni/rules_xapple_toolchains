@@ -284,7 +284,9 @@ if $package; then
     exit 1
   fi
   package_dir=$(mktemp -d "${TMPDIR:-/tmp}/xapple-sdk.XXXXXX")
-  file="$package_dir/$sdk.sdk.tar.gz"
+  # zstd is multithreaded and much faster than gzip for these multi-GB
+  # archives.
+  file="$package_dir/$sdk.sdk.tar.zst"
   package_args=(--platform "$sdk" --output "$file")
   if [[ -n "$device_table" ]]; then
     package_args+=(--device-table "$device_table")
@@ -326,7 +328,7 @@ osx = use_extension("@llvm//extensions:osx.bzl", "osx")
 osx.${archive_tag}(
     urls = ["$key"],
     sha256 = "$sha256",
-    strip_prefix = "$strip_prefix",
+    strip_prefix = "$strip_prefix",$( [[ "$key" == *.zst ]] && printf '\n    type = "tar.zst",' )
 )
 use_repo(osx, "$consume_repo")
 
