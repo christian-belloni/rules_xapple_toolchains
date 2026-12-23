@@ -85,7 +85,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-usage="usage: sdk_upload --bucket s3://bucket/prefix (--package [--device-table <json>] | --file <sdk.tar.gz>) [--sdk iphoneos|macosx] [--endpoint-url URL]"
+usage="usage: sdk_upload --bucket s3://bucket/prefix (--package [--device-table <json>] | --file <sdk.tar.gz>) [--sdk iphoneos|macosx|all] [--endpoint-url URL]"
 if [[ -z "$bucket" ]]; then
   echo "$usage" >&2
   exit 2
@@ -100,7 +100,24 @@ if ! $package && [[ -z "$file" ]]; then
 fi
 case "$sdk" in
   iphoneos | macosx) ;;
-  *) echo "unknown sdk: $sdk (expected iphoneos or macosx)" >&2; exit 2 ;;
+  all)
+    if ! $package; then
+      echo "error: --sdk all packages both SDKs; pass --package instead of --file" >&2
+      exit 2
+    fi
+    for platform in iphoneos macosx; do
+      platform_args=(--bucket "$bucket" --package --sdk "$platform")
+      if [[ -n "$endpoint" ]]; then
+        platform_args+=(--endpoint-url "$endpoint")
+      fi
+      if [[ -n "$device_table" ]]; then
+        platform_args+=(--device-table "$device_table")
+      fi
+      "$0" "${platform_args[@]}"
+    done
+    exit 0
+    ;;
+  *) echo "unknown sdk: $sdk (expected iphoneos, macosx or all)" >&2; exit 2 ;;
 esac
 
 if $package; then
