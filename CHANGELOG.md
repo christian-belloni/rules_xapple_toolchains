@@ -2,6 +2,11 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.3
+- Pin Swift 6.4.4 (Xcode 27.3 SDKs).
+- Fix `--no-xcode-swift` parsing in the SDK packaging script (it shifted
+  twice and swallowed the next argument).
+
 ## 0.1.2
 - New ObjC Foundation build test, and IOKit added to the default frameworks
   (DiskArbitration headers include it).
