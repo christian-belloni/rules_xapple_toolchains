@@ -316,6 +316,26 @@ xapple_swift_toolchain(
 )
 
 xapple_swift_toolchain(
+    name = "macos_swift_toolchain_vendored_linux_aarch64",
+    cpu = "darwin_arm64",
+    exec_cpu = "aarch64",
+    exec_os = "linux",
+    stage_repo = "@xcode_stage_macos",
+    swift_tools = ":linux_swift_tools_macos",
+    target_os = "macos",
+)
+
+xapple_swift_toolchain(
+    name = "ios_swift_toolchain_vendored_linux_aarch64",
+    cpu = "ios_arm64",
+    exec_cpu = "aarch64",
+    exec_os = "linux",
+    stage_repo = "@xcode_stage_ios",
+    swift_tools = ":linux_swift_tools_ios",
+    target_os = "ios",
+)
+
+xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored_linux",
     cpu = "ios_arm64",
     exec_cpu = "x86_64",

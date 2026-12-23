@@ -32,3 +32,17 @@ register_toolchains(
     "@rules_xapple_toolchains//swift_toolchain:macos_swift_x86_64",
     "@rules_xapple_toolchains//toolchains/test:all",
 )
+
+# Swift toolchains that can compile Foundation-importing Swift on Linux
+# executors (backed by the hermetic xcode_stage repositories). They need a
+# packaged SDK archive with the Xcode Swift resource directory; select them
+# with --extra_toolchains when the default Linux Swift toolchain is not
+# enough (see the README's Swift on Linux section).
+register_toolchains(
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift_toolchain_vendored_linux_toolchain",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift_toolchain_vendored_linux_toolchain",
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift_toolchain_vendored_linux_aarch64_toolchain",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift_toolchain_vendored_linux_aarch64_toolchain",
+    "@rules_xapple_toolchains//swift_toolchain:macos_swift_toolchain_vendored_toolchain",
+    "@rules_xapple_toolchains//swift_toolchain:ios_swift_toolchain_vendored_toolchain",
+)
