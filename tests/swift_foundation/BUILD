@@ -13,10 +13,13 @@ load("@rules_swift//swift:swift.bzl", "swift_library")
 swift_library(
     name = "foundation_lib",
     srcs = ["foundation.swift"],
+    # Needs a packaged SDK and matching Swift; run it explicitly.
+    tags = ["manual"],
 )
 
 sh_test(
     name = "foundation_compiles_test",
     srcs = ["foundation_compiles_test.sh"],
     data = [":foundation_lib"],
+    tags = ["manual"],
 )

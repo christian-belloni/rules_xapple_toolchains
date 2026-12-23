@@ -2,6 +2,23 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.0
+First release under the API stability policy (`docs/api-stability.md`,
+`compatibility_level = 1`).
+- Foundation-importing Swift compiles on Linux executors for macOS and iOS
+  targets, through a vendored rules_applecross `swift_toolchain` rule backed by
+  hermetic `xcode_stage` repositories assembled from the packaged SDK.
+- iOS Swift toolchains for Linux executors; the Xcode Swift resource directory
+  is packaged once, in the macOS SDK archive, and shared by both stages.
+- The swift.org Swift release is selected to match the SDK's interfaces.
+- `sdk_upload` can package and upload in one invocation (`--package`,
+  `--sdk all`) and prints the `MODULE.bazel` snippet to consume the uploaded
+  object; the README has a tutorial for the S3 flow.
+- Fixes and hardening: per-instance Swift toolchain artifacts, the Foundation
+  framework closure (Combine, CoreServices, DiskArbitration),
+  `SDKSettings.json` staging, a shared Swift module cache and lifted stderr
+  cap for remote builds, and a CA bundle for the hermetic AWS CLI.
+
 ## 0.0.26
 - Hermetic Mac-host builds: Darwin-exec Swift toolchains for macOS and iOS
   device from swift.org's pinned macOS package (never the host Xcode), an
