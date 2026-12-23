@@ -2,6 +2,12 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.2
+- New ObjC Foundation build test, and IOKit added to the default frameworks
+  (DiskArbitration headers include it).
+- `package_sdks` no longer expands an empty array under `set -u`, which
+  fails on macOS's bash 3.2.
+
 ## 0.1.1
 - `sdk_upload` validates S3 credentials before packaging (fail fast) and
   diagnoses failures with actionable hints that need no installed AWS CLI;
