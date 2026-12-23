@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.4`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.5`.
 
 Known gaps:
 
@@ -52,7 +52,10 @@ Known gaps:
   calls Xcode `lipo`; wiring `llvm-lipo` means threading a tool through
   rules_apple's debug symbols partial. `install_name_tool` only appears in a
   docstring, so there is nothing to wire there.
-- Code signing is a no-op; entitlements/profiles/app groups are not applied.
+- Code signing runs through `//tools:codesigningtool`, an adapter over
+  rules_apple_codesign (Apple `codesign` on macOS hosts, `rcodesign` on
+  Linux): ad-hoc and certificate signing work, but provisioning profiles are
+  not applied and app groups are not supported.
 - iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
 - Asset identifier hash is unknown (a placeholder is used consistently).
 - The Swift toolchain relies on the worker userland for libgcc_s, libstdc++,
@@ -91,11 +94,12 @@ Open work:
 
 ## Environment
 
-- actiond worker at `grpc://127.0.0.1:8980`; exec properties
-  `requires-bash=`, `libc=glibc2.39` (`.bazelrc`).
-- The actiond VM needs **8 GiB of RAM** (`actiond_worker serve-vm
-  --memory-mib=8192`): the default 512 MiB OOM-kills Swift compiles, which
-  looks like a hung action.
+- NativeLink RBE worker (nativelink-rbe stack): `--config=nativelink` points
+  at `grpcs://nativelink-rbe.babyloncloud.com` with exec properties
+  `OSFamily=Linux` and the worker's container image (`.bazelrc`). The
+  frontend certificate is issued by the company root CA, which the JDK does
+  not trust: set `--tls_certificate` from `.user.bazelrc` (git-ignored). The
+  legacy local actiond VM config is `--config=actiond`.
 - Xcode 27.2 / Swift 6.4.2 on the Mac.
 - Supported SDK configurations: macOS alone, or macOS + iPhoneOS. The macOS
   SDK is always required (the Swift toolchain reads the shared Xcode resource
@@ -111,32 +115,29 @@ Open work:
   `BAZEL_MACOS_USE_HOST_SDK=1`, an `osx.from_archive` tag, or Apple's CDN), so
   the SDK is configured and extracted once. Without it,
   `XAPPLE_MACOS_SDK_URL`/`_SHA256` or the host Xcode is used.
-- `.bazelrc`: `--config=actiond` (remote exec), `--config=macos` /
+- `.bazelrc`: `--config=nativelink` (remote exec on the NativeLink worker),
+  `--config=macos` /
   `--config=ios` (target platforms), `--config=hermetic` (no host Xcode:
   sets `XAPPLE_HERMETIC=1` and
   `--xcode_version_config=//xcode:hermetic_xcode_config`). SDK upload settings come from
   `//tools:s3_bucket`, `s3_endpoint`, `aws_profile` and `ca_bundle` flags.
-- Repository cache caveat: it does not key on the contents of directory
-  artifacts. After SDK repositories change content (new SDK archive, changed
-  include list), drop the dependent repos - or the whole `external/` entry -
-  before rebuilding, or the old fetch is reused. `bazelrc.fragment` is the
-  copy-paste version for consumers; `overrides.MODULE.bazel` holds the
-  root-module overrides they must include.
+- Repository cache caveat: directory artifacts are keyed by name, not
+  contents. `xcode_stage` and the Swift toolchain repository watch their SDK
+  trees (`watch_tree`), so changed SDK contents refetch them; other
+  repositories may still reuse a stale fetch: after SDK repositories change
+  content (new SDK archive, changed include list), drop the dependent repos -
+  or the whole `external/` entry - before rebuilding, or the old fetch is
+  reused. `bazelrc.fragment` is the copy-paste version for consumers;
+  `overrides.MODULE.bazel` holds the root-module overrides they must include.
 - Dependency versions track BCR latest (`platforms` 1.1.0, `apple_support`
   2.14.0, `bazel_skylib` 1.9.2, `rules_cc` 0.2.31, `rules_shell` 0.10.0,
   `rules_swift` 4.5.0, `rules_apple` 5.5.0, `rules_python` 2.5.2, `llvm`
   0.8.27, `rules_rs` 0.2.7).
-- Alternative REAPI worker: NativeLink (`nativelink`, Rust). The official
-  Docker image has no userland (actions cannot run in it); run the static
-  `aarch64-unknown-linux-musl` release binary inside a normal Linux container,
-  e.g. `ubuntu:24.04` with `local_rbe_self_test.json5` from the NativeLink
-  repo, then point Bazel at it with `--remote_cache=grpc://localhost:<port>
-  --remote_executor=grpc://localhost:<port>
-  --remote_default_exec_properties=cpu_count=1 --spawn_strategy=remote
-  --remote_local_fallback=false
-  --extra_execution_platforms=@llvm//platforms:linux_aarch64`.
-  On this Mac Docker publishes the port on IPv6 only, so use `localhost`
-  (not `127.0.0.1`) in Bazel URLs.
+- NativeLink is the REAPI worker (`--config=nativelink`, see `.bazelrc`). It
+  routes actions by platform properties only (see below); a local deployment
+  can still be run from the `nativelink` release binary inside a normal Linux
+  container (the official Docker image has no userland, so actions cannot run
+  in it).
 - Validating on a remote Linux worker from a Mac needs
   `--extra_toolchains=//swift_toolchain:macos_swift_x86_64` (and the iOS one):
   with the Darwin toolchains registered, the host execution platform wins
@@ -169,6 +170,7 @@ bazel build --config=macos //...
 # framework closure):
 BAZEL_MACOS_ALL_FRAMEWORKS=1 bazel test --config=macos //tests/swift_foundation:foundation_compiles_test
 BAZEL_MACOS_ALL_FRAMEWORKS=1 bazel test --config=macos //tests/objc_foundation:objc_foundation_compiles_test
+BAZEL_MACOS_ALL_FRAMEWORKS=1 bazel test --config=macos //tests/swift_swiftui:swiftui_compiles_test
 bazel build //examples/macos_app_resources:HelloImageset --config=actiond --config=macos
 XAPPLE_IPHONEOS_SDK_URL=... XAPPLE_IPHONEOS_SDK_SHA256=... \
   bazel build //examples/ios_app:HelloIOS --config=actiond --config=ios

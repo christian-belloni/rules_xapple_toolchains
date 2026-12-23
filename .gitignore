@@ -1,5 +1,6 @@
 /bazel-*
 /dist/
+.user.bazelrc
 *.tar.xz
 
 tools/target/

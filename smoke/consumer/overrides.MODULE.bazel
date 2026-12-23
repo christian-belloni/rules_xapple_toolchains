@@ -1,5 +1,9 @@
 # Version overrides for consuming rules_xapple_toolchains.
 #
+# Releases also attach `overrides-archive.MODULE.bazel`, the equivalent with
+# `archive_override` blocks pointing at patched module archives (no vendored
+# patches needed).
+#
 # Bazel only honors version overrides from the root module and only applies
 # patches from the main repository, so a consuming workspace has to vendor
 # both this file and the `patches/` directory. Either paste the blocks below
@@ -10,8 +14,12 @@
 #
 # The root MODULE.bazel of this repository includes the same file.
 
+# The `version` pins the module: the patches below are generated against it,
+# so a consumer resolving another version must not silently get an unpatched
+# module.
 single_version_override(
     module_name = "llvm",
+    version = "0.8.27",
     patch_strip = 1,
     patches = [
         "//patches/llvm:0001-resource-directory-placeholder.patch",
@@ -21,12 +29,14 @@ single_version_override(
 
 single_version_override(
     module_name = "apple_support",
+    version = "2.14.0",
     patch_strip = 1,
     patches = ["//patches/apple_support:0001-drop-requires-darwin.patch"],
 )
 
 single_version_override(
     module_name = "rules_apple",
+    version = "5.5.0",
     patch_strip = 1,
     patches = [
         "//patches/rules_apple:0001-linux-execution.patch",
@@ -43,15 +53,26 @@ single_version_override(
 
 single_version_override(
     module_name = "rules_python",
+    version = "2.5.2",
     patch_strip = 1,
     patches = ["//patches/rules_python:0001-no-env-interpreter.patch"],
 )
 
 single_version_override(
     module_name = "rules_swift",
+    version = "4.5.0",
     patch_strip = 1,
     patches = [
         "//patches/rules_swift:0001-darwin-support.patch",
         "//patches/rules_swift:0002-macro-expansion-keep-file.patch",
     ],
+)
+
+# Cross-platform codesigning (native codesign on macOS, rcodesign elsewhere).
+bazel_dep(name = "rules_apple_codesign", version = "1.0.3")
+archive_override(
+    module_name = "rules_apple_codesign",
+    integrity = "sha256-AK8C3QVM1L+YjCmuq8A821qndXRchJtoLPEr5EGreq0=",
+    strip_prefix = "rules_apple_codesign-1.0.3",
+    urls = ["https://github.com/christian-belloni/rules_apple_codesign/releases/download/v1.0.3/rules_apple_codesign-1.0.3.tar.gz"],
 )

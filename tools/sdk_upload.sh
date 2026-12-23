@@ -67,7 +67,7 @@ bucket="${S3_BUCKET:-}"
 file=""
 package=false
 device_table=""
-sdk="iphoneos"
+sdk=""
 endpoint="${S3_ENDPOINT:-}"
 check=true
 while [[ $# -gt 0 ]]; do
@@ -94,6 +94,18 @@ fi
 if ! $package && [[ -z "$file" ]]; then
   echo "$usage" >&2
   exit 2
+fi
+# Infer the SDK from the archive name when --sdk is not given: a --file
+# upload used to be described as iPhoneOS even for the macOS archive.
+if [[ -z "$sdk" ]]; then
+  if [[ -n "$file" ]]; then
+    case "$(basename "$file")" in
+      MacOSX* | macosx* | *[Mm]ac[Oo][Ss][Xx]*) sdk="macosx" ;;
+      *) sdk="iphoneos" ;;
+    esac
+  else
+    sdk="iphoneos"
+  fi
 fi
 case "$sdk" in
   iphoneos | macosx) ;;

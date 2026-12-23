@@ -9,7 +9,8 @@ that translates between them and copies the signed result back.
 _CODESIGN_TOOLCHAIN_TYPE = "@rules_apple_codesign//:codesign_toolchain_type"
 
 def _codesigningtool_impl(ctx):
-    codesign = ctx.toolchains[_CODESIGN_TOOLCHAIN_TYPE].codesign
+    toolchain = ctx.toolchains[_CODESIGN_TOOLCHAIN_TYPE]
+    codesign = toolchain.codesign
     launcher = ctx.actions.declare_file(ctx.label.name + ".sh")
     certificate = ctx.file.certificate
     password = ctx.file.password
@@ -24,12 +25,12 @@ def _codesigningtool_impl(ctx):
         },
         is_executable = True,
     )
-    # FilesToRunProvider.runfiles can be empty here; `files` carries the
-    # executable and its runfiles, which merge by path.
+    # FilesToRunProvider only exposes the executable in Bazel 9; the wrapper's
+    # transitive runfiles (Python entry point, rcodesign data) come from the
+    # toolchain target's DefaultInfo.
     runfiles = ctx.runfiles(
         files = ctx.files.certificate + ctx.files.password,
-        transitive_files = codesign.files,
-    )
+    ).merge(toolchain.codesign_runfiles)
     return [DefaultInfo(executable = launcher, runfiles = runfiles)]
 
 codesigningtool = rule(

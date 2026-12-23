@@ -254,7 +254,7 @@
          "usr/include/default_pager/**",
          "usr/include/EndpointSecurity/**",
          "usr/include/libexslt/**",
-@@ -211,17 +312,26 @@
+@@ -211,17 +312,30 @@
          "usr/lib/libtk*",
      ]
  
@@ -284,10 +284,14 @@
 +            excludes.append("usr/include/cups/**")
  
 +    if all_frameworks:
++        # SwiftUI's interface imports Spatial; its Clang module lives here
++        # and upstream drops it from the minimal sysroot.
++        if "usr/include/Spatial/**" in excludes:
++            excludes.remove("usr/include/Spatial/**")
++        includes.append("usr/lib/libSpatial.tbd")
 +        # Ruby.framework ships a self-referential `ruby/ruby -> .` symlink
 +        # that makes Bazel's directory globbing fail.
 +        excludes.append("System/Library/Frameworks/Ruby.framework/Versions/*/Headers/ruby/ruby")
-+
      if sdk_source.kind == "host":
          _host_macos_sdk_repository(
              name = "macos_sdk",

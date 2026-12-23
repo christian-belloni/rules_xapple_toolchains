@@ -18,11 +18,12 @@ hermetic-llvm's default Apple CDN download.
   Foundation-importing Swift builds through the vendored Swift toolchain
   described under [Swift on Linux](#swift-on-linux) (validated on an x86_64
   remote worker for macOS and iOS targets).
-- The resulting `.app` matches a native rules_apple build except for the code
-  signature (signing is not implemented yet) and Xcode/SDK metadata fields in
-  `Info.plist`.
-- Signing is intentionally deferred; `//tools:codesigningtool` is a no-op that
-  reports what it would have signed.
+- The resulting `.app` is code signed (ad-hoc identity by default, like
+  rules_apple) and otherwise matches a native rules_apple build except for
+  Xcode/SDK metadata fields in `Info.plist`.
+- `//tools:codesigningtool` adapts rules_apple's signing tool to
+  [rules_apple_codesign](https://github.com/christian-belloni/rules_apple_codesign):
+  Apple's `codesign` on macOS hosts, portable `rcodesign` elsewhere.
 
 ## Setup
 
@@ -422,14 +423,16 @@ and additions, minor releases may break the 0.x API (announced in
 | Bazel | 9.4.0 (see `.bazelversion`); bzlmod required |
 | Targets | macOS arm64 and iOS device arm64 (tested); macOS x86_64 is declared but untested |
 | Apple inputs | SDK archives produced from Xcode (they carry the Xcode Swift resource directory); the swift.org Swift release is matched to the SDK |
-| Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; code signing |
+| Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; provisioning-profile driven signing |
 
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
   forwards the portable Python tools from rules_apple's own toolchain and
   overrides the Xcode-bound tools:
-  - `codesigningtool`: a no-op placeholder until signing is implemented.
+  - `codesigningtool`: an adapter over `rules_apple_codesign` (Apple
+    `codesign` on macOS, `rcodesign` elsewhere) that translates rules_apple's
+    in-place CLI and copies the signed result back.
   - `environment_plist_tool`: generates the bundle environment plist from the
     platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
 - The cc toolchain comes from hermetic-llvm (hermetic clang, `ld64.lld` and
@@ -465,7 +468,7 @@ Patches are applied with `single_version_override` and are listed in
 ## Testing
 
 ```sh
-bazel test --config=actiond --config=macos --strategy=TestRunner=local //...
+bazel test --config=nativelink --config=macos //...
 ```
 
 `smoke/consumer` is a nested workspace that consumes this module the way
@@ -477,14 +480,11 @@ cd smoke/consumer
 bazel build --config=macos //...
 ```
 
-`--strategy=TestRunner=local` is needed because Bazel's test wrapper is a
-shell script that needs a full Unix userland (`sed`, `awk`, `tr`), which
-actiond's minimal VM does not provide. The test targets themselves still
-inspect artifacts built through actiond.
+`--strategy=TestRunner=local` is only needed with the legacy actiond VM: Bazel's test wrapper is a shell script that needs a full Unix userland (`sed`, `awk`, `tr`), which actiond's minimal VM does not provide. NativeLink's Ubuntu worker runs it remotely.
 
 ## Known limitations
 
-- Code signing is not implemented; the bundle is unsigned.
+- Signing goes through `rules_apple_codesign`: ad-hoc and certificate-based signatures work, but provisioning profiles are not applied, and the portable (`rcodesign`) backend needs a PKCS#12 certificate (ad-hoc identities are macOS-only).
 - `xctoolrunner` is provided by the Rust implementation in
   `@rules_xapple_toolchains//tools` and is
   wired into rules_apple's Mac tools toolchain, where it also acts as the

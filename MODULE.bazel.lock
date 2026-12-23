@@ -258,7 +258,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "6vLvMTSQOBlxIg7YG2alH8twpSWeeMU66g1RZWqt8lQ=",
-        "usagesDigest": "26D/D+Trsv1uUpEdVy7USR4nVmq5We6ImcQ2/9h5AZE=",
+        "usagesDigest": "jIUk9b9/YTsXToB3o6R/l7LrN3yJT9hIplEfiQspQXk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -266,7 +266,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.1.4",
+              "version": "0.1.5",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -308,10 +308,79 @@
         }
       }
     },
+    "@@rules_apple_codesign+//:extensions.bzl%rcodesign": {
+      "general": {
+        "bzlTransitiveDigest": "fmaCKCttmZpN+e0qfKw76dz8VpAul59IQrOBMqseE0I=",
+        "usagesDigest": "03JLZp3NMbDgbxbE9UllJPC70KVePRv0Qebe0LrwxBY=",
+        "recordedInputs": [],
+        "generatedRepoSpecs": {
+          "rcodesign": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          },
+          "rcodesign_aarch64_apple_darwin": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "aarch64-apple-darwin",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          },
+          "rcodesign_aarch64_unknown_linux_gnu": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "aarch64-unknown-linux-gnu",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          },
+          "rcodesign_x86_64_apple_darwin": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "x86_64-apple-darwin",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          },
+          "rcodesign_x86_64_pc_windows_gnullvm": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "x86_64-pc-windows-gnullvm",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          },
+          "rcodesign_x86_64_unknown_linux_gnu": {
+            "repoRuleId": "@@rules_apple_codesign+//private:rcodesign_repository.bzl%rcodesign_binary_repository",
+            "attributes": {
+              "sha256s": {},
+              "triple": "x86_64-unknown-linux-gnu",
+              "url_template": "",
+              "urls": {},
+              "version": "0.29.0"
+            }
+          }
+        }
+      }
+    },
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "h2RY2R0/uJrJti+r2KArg4t4ljZtksw4yPBdiloVqbs=",
+        "usagesDigest": "5GLIyQdfuMle+goIQpcQZRSGzjwQzalLE745QNUEeTU=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"

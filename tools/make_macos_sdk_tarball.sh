@@ -142,14 +142,25 @@ echo "archive:  $output" >&2
 echo "manifest: $manifest" >&2
 echo "sha256:   $sha256" >&2
 echo "" >&2
+if [[ "$platform" == "iphoneos" ]]; then
+  archive_tag="ios_from_archive"
+  consume_repo="ios_sdk"
+else
+  archive_tag="from_archive"
+  consume_repo="macos_sdk"
+fi
+archive_type="tar.gz"
+if [[ "$output" == *.zst ]]; then
+  archive_type="tar.zst"
+fi
 echo "MODULE.bazel snippet:" >&2
 cat >&2 <<EOF
 osx = use_extension("@llvm//extensions:osx.bzl", "osx")
-osx.from_archive(
+osx.${archive_tag}(
     urls = ["file://$(cd "$(dirname "$output")" && pwd)/$(basename "$output")"],
     sha256 = "$sha256",
     strip_prefix = "$sdk_name",
-    type = "tar.gz",
+    type = "$archive_type",
 )
-use_repo(osx, "macos_sdk")
+use_repo(osx, "$consume_repo")
 EOF

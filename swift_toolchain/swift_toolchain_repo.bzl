@@ -101,6 +101,9 @@ def _stage_from_sdk(rctx, sdk, platform_dir, patterns = None):
     sdk_swift = rctx.path(sdk)
     if not sdk_swift.exists:
         return False
+    # Directory artifacts are not part of this repository's cache key: watch
+    # the tree so changed SDK contents invalidate the fetch.
+    rctx.watch_tree(sdk_swift)
     rctx.execute(["mkdir", "-p", "usr/lib/swift/" + platform_dir])
     for entry in sdk_swift.readdir():
         name = entry if type(entry) == "string" else entry.basename

@@ -1,4 +1,7 @@
-# Local remote-execution worker (Linux VM) on this machine.
+# Machine-local settings (ignored by git), e.g. the company CA for NativeLink.
+try-import %workspace%/.user.bazelrc
+
+# Legacy local remote-execution worker (actiond Linux VM) on this machine.
 build:actiond --remote_executor=grpc://127.0.0.1:8980
 build:actiond --remote_cache=grpc://127.0.0.1:8980
 build:actiond --spawn_strategy=remote
@@ -21,6 +24,39 @@ build:actiond --features=swift.global_module_cache_uses_tmpdir
 # rules_python's default launcher starts with `#!/usr/bin/env python3`, which
 # actiond's minimal `env` shim cannot dispatch. The script bootstrap uses bash.
 build:actiond --@rules_python//python/config_settings:bootstrap_impl=script
+
+# ---------------------------------------------------------------------------
+# NativeLink RBE - nativelink-rbe stack (k3s)
+# Usage: bazel build --config=nativelink //...
+# ---------------------------------------------------------------------------
+
+build:nativelink --extra_execution_platforms=//platforms:linux_x86_64
+build:nativelink --remote_cache=grpcs://nativelink-rbe.babyloncloud.com
+build:nativelink --remote_executor=grpcs://nativelink-rbe.babyloncloud.com
+build:nativelink --remote_instance_name=main
+# The frontend certificate is issued by the company root CA, which the JDK
+# does not trust by default: point --tls_certificate at it from
+# .user.bazelrc (or import it into the Bazel server's JVM truststore).
+build:nativelink --spawn_strategy=remote
+build:nativelink --genrule_strategy=remote
+build:nativelink --remote_local_fallback=false
+
+# Must match the platform properties advertised in nativelink-rbe/worker-config.yaml,
+# otherwise the scheduler won't route actions to the worker.
+build:nativelink --remote_default_exec_properties=OSFamily=Linux
+build:nativelink --remote_default_exec_properties=container-image=ghcr.io/catthehacker/ubuntu:act-22.04@sha256:dd7654ffb01d5b7b54b23b9ce928a1f7f2d08c7b3d7e320b6574b55d7ccde78b
+
+# Large uploads/downloads and flaky-network resilience.
+build:nativelink --remote_timeout=600
+build:nativelink --remote_retries=5
+build:nativelink --remote_max_connections=32
+
+# Keep working if the remote is unavailable, and push local results when it recovers.
+build:nativelink --remote_upload_local_results
+
+build:nativelink --bes_backend=grpcs://nativelink-rbe.babyloncloud.com
+build:nativelink --build_event_publish_all_actions
+build:nativelink --bes_results_url=https://nativelink-ui.babyloncloud.com/
 
 # Hermetic Apple builds: no host Xcode metadata or tools.
 build:hermetic --repo_env=XAPPLE_HERMETIC=1

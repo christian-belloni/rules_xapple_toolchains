@@ -68,6 +68,7 @@ sh_binary(
 exports_files([
     "Cargo.lock",
     "Cargo.toml",
+    "codesigningtool_template.sh",
     "ibtool_devices.json",
 ])
 
@@ -89,6 +90,8 @@ codesigningtool(
 py_binary(
     name = "codesigningtool_noop",
     srcs = ["codesigningtool.py"],
+    legacy_create_init = 0,
+    main = "codesigningtool.py",
     visibility = ["//visibility:public"],
 )
 
@@ -101,12 +104,14 @@ py_library(
 py_binary(
     name = "environment_plist",
     srcs = ["environment_plist.py"],
+    legacy_create_init = 0,
     visibility = ["//visibility:public"],
 )
 
 py_binary(
     name = "tool_check",
     srcs = ["tool_check.py"],
+    legacy_create_init = 0,
     visibility = ["//tests:__subpackages__"],
     deps = [
         ":codesigningtool_lib",

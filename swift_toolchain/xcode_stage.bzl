@@ -29,6 +29,11 @@ def _mirror(rctx, src, dst):
 
 def _xcode_stage_repo_impl(rctx):
     sdk = _sdk_root(rctx, rctx.path(rctx.attr.sdk))
+    # The SDK is a directory artifact, so its contents are not part of this
+    # repository's cache key unless they are watched: without this, a changed
+    # SDK (new archive, changed framework include list) silently reuses the
+    # old staged tree.
+    rctx.watch_tree(sdk)
     platform = rctx.attr.platform
     developer = "Xcode.app/Contents/Developer"
     platform_dir = "{}/Platforms/{}.platform/Developer".format(developer, platform)
@@ -49,6 +54,8 @@ def _xcode_stage_repo_impl(rctx):
     resource_sdk = sdk
     if rctx.attr.swift_resource_sdk:
         resource_sdk = _sdk_root(rctx, rctx.path(rctx.attr.swift_resource_sdk))
+        if resource_sdk != sdk:
+            rctx.watch_tree(resource_sdk)
     xcode_swift = resource_sdk.get_child("usr").get_child("lib").get_child("xcode-swift")
     if not xcode_swift.exists:
         # The Apple CDN SDK carries no Xcode resource directory; fall back

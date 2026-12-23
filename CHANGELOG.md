@@ -2,6 +2,32 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.5 (2026-12-23)
+- The macOS SDK view keeps `usr/include/Spatial` and `libSpatial.tbd` when
+  every framework is staged. SwiftUI's interface imports Spatial, and the
+  Clang module only exists there - the upstream minimal-sysroot list dropped
+  it, so `import SwiftUI` failed with a missing underlying module.
+- `sdk_upload` infers the SDK from the archive name when `--sdk` is omitted:
+  a macOS archive uploaded with `--file` is no longer described as iPhoneOS
+  (wrong `strip_prefix`, archive tag and `use_repo`).
+- `make_macos_sdk_tarball.sh` prints the matching consumption snippet:
+  `ios_from_archive`/`ios_sdk` for iPhoneOS, `from_archive`/`macos_sdk` for
+  macOS, and `type = "tar.zst"` for `.zst` archives.
+- Repositories that consume SDK directories (`xcode_stage`, the Swift
+  toolchain repository) now watch the SDK trees they read. A changed SDK -
+  new archive, changed framework include list - invalidates them instead of
+  silently reusing the previously fetched tree from the repository cache.
+- Code signing is no longer a no-op: `//tools:codesigningtool` adapts
+  rules_apple's signing tool to `rules_apple_codesign` (Apple `codesign` on
+  macOS hosts, portable `rcodesign` elsewhere), signing in place by copying
+  the signed output back. Ad-hoc identity, entitlements and PKCS#12
+  certificate/password files are forwarded; provisioning profiles are not
+  applied.
+- The adapter matches rules_apple's CLI semantics: `--directory_to_sign`
+  signs each entry of the directory and is a no-op when it is missing,
+  `--signed_path` entries are skipped, and `--disable_timestamp` is
+  translated.
+
 ## 0.1.4
 - `package_sdks` gained `--archive-format gz|zst`, and `sdk_upload
   --package` now produces `.tar.zst` (multithreaded zstd is much faster than
