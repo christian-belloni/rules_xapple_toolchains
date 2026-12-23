@@ -1,0 +1,48 @@
+"""Instances of the vendored rules_applecross Swift toolchain rule."""
+
+load(":swift_toolchain_rule.bzl", "swift_toolchain")
+
+def xapple_swift_toolchain(
+        name,
+        cpu,
+        stage_repo,
+        swift_tools,
+        exec_cpu,
+        exec_os,
+        target_os):
+    """Declares a Swift toolchain backed by an xcode_stage repository.
+
+    Args:
+      name: The toolchain name.
+      cpu: Platform-prefixed Apple CPU, e.g. "darwin_arm64".
+      stage_repo: The xcode_stage repository label (e.g. "@xcode_stage_macos").
+      swift_tools: The SwiftToolsInfo target.
+      exec_cpu: The execution platform CPU.
+      exec_os: The execution platform OS.
+      target_os: The target platform OS.
+    """
+    swift_toolchain(
+        name = name,
+        cpu = cpu,
+        # The toolchain reads Xcode.app relative to the execution root, so
+        # the prefix is the staged repository's canonical path.
+        toolchain_path_prefix = "external/{}/".format(
+            Label(stage_repo + "//:BUILD.bazel").workspace_name,
+        ),
+        toolchain_files = stage_repo + "//:all",
+        swift_files = "//swift_toolchain:swiftc",
+        swift_tools = swift_tools,
+        default_unsupported_features = ["swift._supports_const_gather_protocols_list"],
+        exec_os = exec_os,
+    )
+
+    native.toolchain(
+        name = name + "_toolchain",
+        exec_compatible_with = [
+            "@platforms//os:" + exec_os,
+            "@platforms//cpu:" + exec_cpu,
+        ],
+        target_compatible_with = ["@platforms//os:" + target_os],
+        toolchain = ":" + name,
+        toolchain_type = "@rules_swift//toolchains:toolchain_type",
+    )

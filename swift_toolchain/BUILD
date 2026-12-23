@@ -280,3 +280,27 @@ macos_application(
     deps = [":hello_app_lib"],
 )
 
+
+load(":vendored_toolchain.bzl", "xapple_swift_toolchain")
+
+# Vendored rules_applecross toolchain rule backed by the hermetic
+# xcode_stage repository.
+xapple_swift_toolchain(
+    name = "macos_swift_toolchain_vendored",
+    cpu = "darwin_arm64",
+    exec_cpu = "aarch64",
+    exec_os = "macos",
+    stage_repo = "@xcode_stage_macos",
+    swift_tools = ":darwin_swift_tools",
+    target_os = "macos",
+)
+
+xapple_swift_toolchain(
+    name = "macos_swift_toolchain_vendored_linux",
+    cpu = "darwin_arm64",
+    exec_cpu = "x86_64",
+    exec_os = "linux",
+    stage_repo = "@xcode_stage_macos",
+    swift_tools = ":linux_swift_tools_macos_x86_64",
+    target_os = "macos",
+)

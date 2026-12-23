@@ -253,6 +253,13 @@ Wiring:
   entry there when moving to a new Xcode/SDK; a mismatch fails loudly. Both
   SDKs must come from the same Xcode (the Apple CDN CLTools SDK can be one
   Swift release behind a locally packaged iPhoneOS SDK).
+- The Linux Swift toolchain uses the vendored rules_applecross
+  `swift_toolchain` rule (`swift_toolchain/swift_toolchain_rule.bzl`) backed by
+  `@xcode_stage_macos`: an Xcode-shaped developer tree assembled with
+  hardlinks from the packaged SDK (`swift_toolchain/xcode_stage.bzl`). That
+  combination compiles Foundation-importing Swift on the Linux worker.
+  `@llvm_prebuilt` must map the LLVM prebuilt of the client host (the
+  repository rules run there; darwin-arm64 in this checkout).
 - The Darwin Swift compiler itself comes from swift.org's macOS `.pkg`
   (pinned by sha256, expanded with `pkgutil`), not from the host Xcode: the
   `swift_toolchain_repo` instance for `swift_darwin_aarch64` is archive-only
