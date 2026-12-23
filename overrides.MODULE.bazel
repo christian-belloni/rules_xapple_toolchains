@@ -67,3 +67,11 @@ single_version_override(
         "//patches/rules_swift:0002-macro-expansion-keep-file.patch",
     ],
 )
+
+# Cross-platform codesigning (native codesign on macOS, rcodesign elsewhere).
+bazel_dep(name = "rules_apple_codesign", version = "1.0.2")
+git_override(
+    module_name = "rules_apple_codesign",
+    commit = "9acdd4cc4f481d5b4f56b8def85986d8ee58e957",
+    remote = "https://github.com/christian-belloni/rules_apple_codesign.git",
+)

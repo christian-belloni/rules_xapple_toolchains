@@ -2,6 +2,7 @@ load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@rules_python//python:py_binary.bzl", "py_binary")
 load("@rules_python//python:py_library.bzl", "py_library")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load(":codesigningtool.bzl", "codesigningtool")
 load(":sdk_config.bzl", "sdk_config")
 
 # S3 settings for sdk_upload, configurable from .bazelrc:
@@ -76,8 +77,17 @@ py_library(
     imports = ["."],
 )
 
-py_binary(
+# Adapter for rules_apple's codesigning tool, backed by the
+# rules_apple_codesign toolchain (native codesign on macOS, rcodesign
+# elsewhere). The no-op below stays for comparison.
+codesigningtool(
     name = "codesigningtool",
+    identity = "",
+    visibility = ["//visibility:public"],
+)
+
+py_binary(
+    name = "codesigningtool_noop",
     srcs = ["codesigningtool.py"],
     visibility = ["//visibility:public"],
 )
