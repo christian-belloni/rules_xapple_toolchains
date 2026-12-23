@@ -2,6 +2,12 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.1
+- `sdk_upload` validates S3 credentials before packaging (fail fast) and
+  diagnoses failures with actionable hints that need no installed AWS CLI;
+  on macOS it can read keychain-stored credentials.
+- README: tutorial for consuming an S3-hosted SDK.
+
 ## 0.1.0
 First release under the API stability policy (`docs/api-stability.md`,
 `compatibility_level = 1`).
