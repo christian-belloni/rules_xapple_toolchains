@@ -5,22 +5,24 @@ non-Apple host (Linux), built on top of
 [hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) and
 [rules_apple](https://github.com/bazelbuild/rules_apple).
 
-The goal is that a `macos_application` (and later `ios_application`) can be
-built without a Mac. A Mac is only needed to produce a portable,
+The goal is that `macos_application` and `ios_application` targets - Swift
+included - build without a Mac. A Mac is only needed to produce a portable,
 self-hostable SDK tarball when you want to pin a specific Xcode SDK instead of
 hermetic-llvm's default Apple CDN download.
 
 ## Status
 
-- `macos_application` builds end to end on a Linux executor (validated through
-  [actiond](https://github.com/hermeticbuild/actiond)).
-- `ios_application` device bundles build the same way; the C-only example in
-  `examples/ios_app` is validated through actiond.
+- macOS and iOS device applications build on a macOS host, including Swift
+  that imports Foundation (validated for both target platforms).
+- On Linux executors, C/ObjC Apple targets and plain Swift libraries build;
+  Foundation-importing Swift builds through the vendored Swift toolchain
+  described under [Swift on Linux](#swift-on-linux) (validated on an x86_64
+  remote worker for a macOS target).
 - The resulting `.app` matches a native rules_apple build except for the code
   signature (signing is not implemented yet) and Xcode/SDK metadata fields in
   `Info.plist`.
-- Signing is intentionally deferred; `@rules_xapple_toolchains//toolchains` swaps rules_apple's
-  codesigning tool for a no-op that reports what it would have signed.
+- Signing is intentionally deferred; `//tools:codesigningtool` is a no-op that
+  reports what it would have signed.
 
 ## Setup
 
@@ -100,6 +102,33 @@ bazel build --config=macos @rules_xapple_toolchains//examples/macos_app:HelloApp
 iOS device builds additionally need an iPhoneOS SDK archive, see
 [The SDK tarball](#the-sdk-tarball-the-only-mac-only-step).
 
+## Swift on Linux
+
+Swift compiles on Linux through a vendored copy of rules_applecross's
+`swift_toolchain` rule (`swift_toolchain/swift_toolchain_rule.bzl`). It reads an
+Xcode-shaped developer tree that the `@xcode_stage_macos` repository assembles
+from the packaged SDK with hardlinks (`swift_toolchain/xcode_stage.bzl`), so
+nothing is duplicated on disk and no Xcode installation is needed.
+
+The toolchain is not the default; select it with `--extra_toolchains`:
+
+```sh
+bazel build --config=macos \
+  --extra_toolchains=@rules_xapple_toolchains//swift_toolchain:macos_swift_toolchain_vendored_linux_toolchain \
+  //my/swift:target
+```
+
+Requirements and notes:
+
+- The packaged SDK must carry the Xcode Swift resource directory
+  (`usr/lib/xcode-swift`, written by `make_macos_sdk_tarball.sh`) and enough
+  frameworks - use `osx.frameworks(all = True)` for Foundation.
+- The Swift release is matched to the SDK's interfaces
+  (`swift_toolchain/versions.bzl`); an unknown version fails with instructions.
+- `@llvm_prebuilt` must map the LLVM prebuilt of the client host, because
+  repository rules run there.
+- The iOS target uses the same mechanism with an `iPhoneOS` stage.
+
 ## The SDK tarball (the only Mac-only step)
 
 The SDKs are packaged by the `@rules_xapple_toolchains//tools:package_sdks`
@@ -157,9 +186,10 @@ By default hermetic-llvm downloads the macOS SDK from Apple's CDN, so no Mac
 is involved at all unless you want a specific Xcode SDK.
 
 The SDK repository is a filtered sysroot: it contains the headers of the
-frameworks you list (plus `CoreGraphics`, `CoreFoundation`, `Foundation`,
-`Kernel`, `OSLog`, `Security` and `SystemConfiguration` by default). Extend
-it when an import needs more:
+frameworks you list (plus `Combine`, `CoreGraphics`, `CoreFoundation`,
+`CoreServices`, `DiskArbitration`, `Foundation`, `Kernel`, `OSLog`, `Security`
+and `SystemConfiguration` by default - the closure Foundation needs). Extend it
+when an import needs more:
 
 ```starlark
 osx.frameworks(names = ["AppKit", "Metal", "QuartzCore"])
@@ -263,7 +293,7 @@ and additions, minor releases may break the 0.x API (announced in
 | Execution hosts | Linux aarch64/x86_64 (remote execution via actiond or NativeLink); macOS aarch64 for local builds |
 | Bazel | 9.4.0 (see `.bazelversion`); bzlmod required |
 | Targets | macOS arm64 and iOS device arm64 (tested); macOS x86_64 is declared but untested |
-| Apple inputs | SDK archives produced from Xcode; Swift 6.4.2 from swift.org |
+| Apple inputs | SDK archives produced from Xcode (they carry the Xcode Swift resource directory); the swift.org Swift release is matched to the SDK |
 | Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; code signing |
 
 ## Design
@@ -275,7 +305,9 @@ and additions, minor releases may break the 0.x API (announced in
   - `environment_plist_tool`: generates the bundle environment plist from the
     platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
 - The cc toolchain comes from hermetic-llvm (hermetic clang, `ld64.lld` and
-  an SDK sysroot); Swift uses rules_swift.
+  an SDK sysroot); Swift uses rules_swift, or for Linux execution the
+  vendored rules_applecross rule reading an Xcode-shaped tree assembled from
+  the SDK (`xcode_stage`).
 - Apple targets are described by `@rules_xapple_toolchains//platforms`, which combine
   hermetic-llvm's target constraints with apple_support's Apple constraints.
 
@@ -299,7 +331,7 @@ Patches are applied with `single_version_override` and are listed in
 | `rules_apple` | `0009-ibtool-device-table.patch` | pass the SDK's ibtool device canvas table to the storyboard compiler |
 | `rules_apple` | `0010-tree-artifacts-default.patch` | default Apple bundle rules to tree artifacts instead of archives |
 | `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
-| `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, deployment target on the triple, Xcode SDK triple fallback |
+| `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, resource directory, deployment target on the triple, Xcode SDK triple fallback |
 | `rules_swift` | `0002-macro-expansion-keep-file.patch` | actiond drops empty tree artifacts; keep a marker in the macro-expansion output |
 
 ## Testing
@@ -338,3 +370,6 @@ inspect artifacts built through actiond.
 - The `Info.plist` Xcode/SDK build metadata fields are empty until the SDK
   manifest is wired into the environment plist tool.
 - Test execution requires a host with a full userland (see above).
+- The Linux Swift toolchain is selected with `--extra_toolchains`; it is not
+  the default. The iPhoneOS stage on Linux and the `@llvm_prebuilt` host
+  mapping are deployment details documented in `AGENTS.md`.
