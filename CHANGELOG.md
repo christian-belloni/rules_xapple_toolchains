@@ -2,6 +2,12 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.4
+- `package_sdks` gained `--archive-format gz|zst`, and `sdk_upload
+  --package` now produces `.tar.zst` (multithreaded zstd is much faster than
+  gzip for the multi-GB SDK archives); the printed MODULE snippet carries
+  `type = "tar.zst"` when needed.
+
 ## 0.1.3
 - Pin Swift 6.4.4 (Xcode 27.3 SDKs).
 - Fix `--no-xcode-swift` parsing in the SDK packaging script (it shifted
