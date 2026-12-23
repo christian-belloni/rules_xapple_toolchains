@@ -6,6 +6,23 @@ packaged. Add an entry when moving to a new Xcode/SDK.
 """
 
 _SWIFT_RELEASES = {
+    "6.4.4": {
+        "linux_aarch64": struct(
+            sha256 = "7c3c966b31d94e26f526cf47d930b2915f7c1019e1090a84051b02eae689c211",
+            strip_prefix = "swift-6.4.4-RELEASE-ubuntu24.04-aarch64",
+            url = "https://download.swift.org/swift-6.4.4-release/ubuntu2404-aarch64/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04-aarch64.tar.gz",
+        ),
+        "linux_x86_64": struct(
+            sha256 = "d43c5cd756284117b617ffc7a2bfa262073c2777eb13c26ef5f2fc68b6e28ef6",
+            strip_prefix = "swift-6.4.4-RELEASE-ubuntu24.04",
+            url = "https://download.swift.org/swift-6.4.4-release/ubuntu2404/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-ubuntu24.04.tar.gz",
+        ),
+        "macos": struct(
+            sha256 = "8ecb914aee986ea04776d845a1c9409293ff125e212945763bb6890756c005e1",
+            strip_prefix = "",
+            url = "https://download.swift.org/swift-6.4.4-release/xcode/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-osx.pkg",
+        ),
+    },
     "6.3.2": {
         "linux_aarch64": struct(
             sha256 = "34ef6e0b78bc264321c701b20de452a8a0740f493e1849eab18c7b6a91a57e50",

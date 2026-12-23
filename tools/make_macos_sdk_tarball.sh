@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
     --platform) platform="$2"; shift ;;
     --output) output="$2"; shift ;;
     --device-table) device_table="$2"; shift ;;
-    --no-xcode-swift) include_xcode_swift=0; shift ;;
+    --no-xcode-swift) include_xcode_swift=0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
