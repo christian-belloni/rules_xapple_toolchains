@@ -199,7 +199,7 @@
      frameworks_env = mctx.getenv("BAZEL_MACOS_FRAMEWORKS")
      if frameworks_env:
          frameworks = [f.strip() for f in frameworks_env.split(",") if f.strip()]
-@@ -125,10 +217,15 @@
+@@ -125,10 +217,20 @@
  
      includes = [
          # Clang reads the SDK version from this file and records it in the
