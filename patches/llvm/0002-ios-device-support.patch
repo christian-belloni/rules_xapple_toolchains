@@ -213,6 +213,11 @@
 +        "usr/lib/swift/**",
 +        # The Xcode Swift resource directory the Linux compiler needs.
 +        "usr/lib/xcode-swift/**",
++        # WebKit and related frameworks are symlinks into System/Cryptexes
++        # in recent SDKs; stage the targets so the symlinks resolve.
++        "System/Cryptexes/OS/System/Library/Frameworks/**",
++        "System/Cryptexes/OS/System/Library/PrivateFrameworks/**",
++        "System/Cryptexes/OS/usr/lib/swift/**",
      ]
  
      if experimental_include_all_sdk_libs:
