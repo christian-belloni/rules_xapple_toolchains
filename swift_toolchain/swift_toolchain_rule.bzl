@@ -596,15 +596,25 @@ def _swift_toolchain_impl(ctx):
     ] + _developer_dir_prefix_maps("__BAZEL_XCODE_DEVELOPER_DIR__")
 
     if ctx.attr.exec_os == "macos":
-        # Apple's macro plugins (SwiftUI's @State, for one) ship as macOS
-        # dylibs that the staged tree leaves out, and simulator platforms keep
-        # theirs in the device platform. The worker links this name to the
-        # DEVELOPER_DIR Bazel sets, i.e. the installed Xcode.
-        xcode_link = "__bazel_developer_dir_" + apple_common.apple_host_system_env(xcode_config)["XCODE_VERSION_OVERRIDE"].replace(".", "_")
-        plugin_platform_dir = "{}/Platforms/{}.platform/Developer".format(xcode_link, info.sdk_platform_device)
         # There __BAZEL_XCODE_DEVELOPER_DIR__ is the installed Xcode, not the
         # staged tree the SDKs come from.
         action_configs.extend(_developer_dir_prefix_maps(developer_dir))
+
+    selected_plugin_markers = []
+    if ctx.attr.macro_plugin_server:
+        # Apple's plugins are macOS dylibs that the staged tree leaves out.
+        # The clean-room server implements the same macros on every executor,
+        # including macOS hosts, so builds never read the installed Xcode.
+        # The empty markers register the module names it handles; the compiler
+        # scans `.so` on Linux and `.dylib` on macOS.
+        marker_ext = ".dylib" if ctx.attr.exec_os == "macos" else ".so"
+        selected_plugin_markers = [
+            marker
+            for marker in ctx.files.macro_plugin_markers
+            if marker.basename.endswith(marker_ext)
+        ]
+        if not selected_plugin_markers:
+            fail("macro_plugin_markers must list the lib<Module>Macros%s markers" % marker_ext)
         action_configs.append(ActionConfigInfo(
             actions = [
                 _SWIFT_ACTION_COMPILE,
@@ -614,44 +624,26 @@ def _swift_toolchain_impl(ctx):
             ],
             configurators = [add_arg(
                 "-external-plugin-path",
-                "{0}/usr/lib/swift/host/plugins#{0}/usr/bin/swift-plugin-server".format(plugin_platform_dir),
+                "{}#{}".format(selected_plugin_markers[0].dirname, ctx.executable.macro_plugin_server.path),
             )],
         ))
-    else:
-        if ctx.attr.macro_plugin_server:
-            # Apple's plugins are macOS dylibs; the clean-room server
-            # implements them for Linux. The empty markers register the
-            # module names it handles.
-            markers = ctx.files.macro_plugin_markers
-            if not markers:
-                fail("macro_plugin_markers must list the lib<Module>Macros.so markers")
-            action_configs.append(ActionConfigInfo(
-                actions = [
-                    _SWIFT_ACTION_COMPILE,
-                    _SWIFT_ACTION_COMPILE_MODULE_INTERFACE,
-                    _SWIFT_ACTION_DERIVE_FILES,
-                    _SWIFT_ACTION_DUMP_AST,
-                ],
-                configurators = [add_arg(
-                    "-external-plugin-path",
-                    "{}#{}".format(markers[0].dirname, ctx.executable.macro_plugin_server.path),
-                )],
-            ))
-        if ctx.files.macro_plugins:
-            # Macro plugin executables, each named after the module it
-            # implements.
-            action_configs.append(ActionConfigInfo(
-                actions = [
-                    _SWIFT_ACTION_COMPILE,
-                    _SWIFT_ACTION_COMPILE_MODULE_INTERFACE,
-                    _SWIFT_ACTION_DERIVE_FILES,
-                    _SWIFT_ACTION_DUMP_AST,
-                ],
-                configurators = [
-                    add_arg("-load-plugin-executable", "{}#{}".format(plugin.path, plugin.basename))
-                    for plugin in ctx.files.macro_plugins
-                ],
-            ))
+    elif ctx.attr.exec_os == "macos":
+        fail("macOS Swift toolchains must set macro_plugin_server (e.g. @open_apple_macros//:OpenAppleMacrosServer) to stay hermetic")
+    if ctx.files.macro_plugins:
+        # Macro plugin executables, each named after the module it
+        # implements.
+        action_configs.append(ActionConfigInfo(
+            actions = [
+                _SWIFT_ACTION_COMPILE,
+                _SWIFT_ACTION_COMPILE_MODULE_INTERFACE,
+                _SWIFT_ACTION_DERIVE_FILES,
+                _SWIFT_ACTION_DUMP_AST,
+            ],
+            configurators = [
+                add_arg("-load-plugin-executable", "{}#{}".format(plugin.path, plugin.basename))
+                for plugin in ctx.files.macro_plugins
+            ],
+        ))
 
     # Xcode's driver turns these on itself; the swift.org one does not, so
     # e.g. SwiftUI's VideoPlayer (in AVKit's SwiftUI overlay) goes missing.
@@ -735,7 +727,7 @@ def _swift_toolchain_impl(ctx):
     additional_tools = ctx.attr.toolchain_files.files.to_list() + ctx.files.macro_plugins + list(swift_tools.additional_inputs)
     if ctx.attr.macro_plugin_server:
         additional_tools.append(ctx.executable.macro_plugin_server)
-        additional_tools.extend(ctx.files.macro_plugin_markers)
+        additional_tools.extend(selected_plugin_markers)
     xcode_env = None
     if ctx.attr.exec_os == "macos":
         apple_platform = apple_common.platform.macos if info.platform_type == "macos" else getattr(
@@ -897,7 +889,7 @@ swift_toolchain = rule(
         ),
         "macro_plugins": attr.label_list(
             allow_files = True,
-            doc = "Macro plugin executables for compiles on Linux, each named after the module it implements.",
+            doc = "Macro plugin executables for compiles, each named after the module it implements.",
         ),
         "macro_plugin_markers": attr.label_list(
             allow_files = True,
@@ -907,7 +899,7 @@ swift_toolchain = rule(
         "macro_plugin_server": attr.label(
             cfg = "exec",
             executable = True,
-            doc = "Clean-room macro plugin server for compiles on Linux (e.g. OpenAppleMacrosServer).",
+            doc = "Clean-room macro plugin server for compiles (e.g. OpenAppleMacrosServer).",
         ),
         "toolchain_files": attr.label(
             mandatory = True,

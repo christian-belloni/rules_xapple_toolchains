@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.1.6",
+    version = "0.1.7",
     # The public API is declared in docs/api-stability.md. Bump only for
     # breaking changes that cannot be expressed as a version change.
     compatibility_level = 1,
@@ -71,7 +71,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.1.6",
+    version = "0.1.7",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {
@@ -90,22 +90,31 @@ prebuilt.tool(
 use_repo(prebuilt, "xapple_tools")
 
 # Clean-room implementations of Apple's Swift macro plugins (SwiftUI's
-# @State, ...) as static Linux executables. The Swift toolchain delegates
-# macro expansion to this server on Linux executors.
+# @State, ...). The Swift toolchain delegates macro expansion to this server
+# on every executor (static Linux executables, macOS binaries).
+# The Linux archives are published by xtool-org/OpenAppleMacros; the macOS
+# archives are built from the same v1.5.0 source and attached to this
+# repository's open-apple-macros-v1.5.0 release.
 prebuilt.tool(
     name = "open_apple_macros",
     artifact = "OpenAppleMacrosServer",
     tool = "OpenAppleMacrosServer",
     triples = [
+        "aarch64-apple-darwin",
         "aarch64-unknown-linux-musl",
+        "x86_64-apple-darwin",
         "x86_64-unknown-linux-musl",
     ],
     urls = {
+        "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-aarch64-apple-darwin.tar.gz",
         "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
+        "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-x86_64-apple-darwin.tar.gz",
         "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz",
     },
     sha256s = {
+        "aarch64-apple-darwin": "59a26539c46396f83ad1e6957b42cc0f13c7bd84037583629c14c172b053f55e",
         "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
+        "x86_64-apple-darwin": "d02ac87c530b63408816f6ceae7e82c1ee5af460a30dd86dff7803b689859d86",
         "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5",
     },
 )
@@ -193,6 +202,9 @@ cxx_runtime(
 swift_toolchain_repo(
     name = "swift_linux_aarch64",
     build_file = "//swift_toolchain:BUILD.swift_toolchain",
+    # The macOS SDK repository hermetic-llvm already materializes: staged once,
+    # read by both the toolchain and the Swift standard library.
+    macos_swift_stdlib = "@macos_sdk//sysroot:usr/lib/swift",
     platform = "linux_aarch64",
     runtime_libs = "@xapple_cxx_runtime//:libs.tar.gz",
     swift_version = "@swift_sdk_version//:version.txt",

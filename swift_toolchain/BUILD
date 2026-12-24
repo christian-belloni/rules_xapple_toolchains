@@ -3,22 +3,45 @@ load("@rules_swift//swift/toolchains:swift_toolchain.bzl", "swift_toolchain")
 load("@rules_swift//swift/toolchains:swift_tools.bzl", "swift_tools")
 load("@rules_apple//apple:ios.bzl", "ios_application")
 load("@rules_apple//apple:macos.bzl", "macos_application")
+load(":vendored_toolchain.bzl", "xapple_swift_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 
-# Empty `lib<Module>Macros.so` markers: swiftc registers each module as a macro
-# plugin and delegates expansion to the OpenAppleMacros plugin server. Apple's
-# own plugins are macOS dylibs and cannot run on Linux executors.
+# Empty `lib<Module>Macros.{so,dylib}` markers: swiftc registers each module as
+# a macro plugin and delegates expansion to the OpenAppleMacros plugin server.
+# Apple's own plugins come from the host Xcode; the server keeps every executor
+# hermetic and uniform. Linux executors scan `.so` plugin files and macOS
+# executors scan `.dylib`; the toolchain rule picks the matching directory.
 genrule(
-    name = "open_apple_macros_plugins",
+    name = "open_apple_macros_plugins_linux",
     outs = [
-        "open_apple_macros_plugins/libFoundationMacros.so",
-        "open_apple_macros_plugins/libFoundationModelsMacros.so",
-        "open_apple_macros_plugins/libPreviewsMacros.so",
-        "open_apple_macros_plugins/libSwiftDataMacros.so",
-        "open_apple_macros_plugins/libSwiftUIMacros.so",
+        "open_apple_macros_plugins_linux/libFoundationMacros.so",
+        "open_apple_macros_plugins_linux/libFoundationModelsMacros.so",
+        "open_apple_macros_plugins_linux/libPreviewsMacros.so",
+        "open_apple_macros_plugins_linux/libSwiftDataMacros.so",
+        "open_apple_macros_plugins_linux/libSwiftUIMacros.so",
     ],
     cmd = "touch $(OUTS)",
+)
+
+genrule(
+    name = "open_apple_macros_plugins_macos",
+    outs = [
+        "open_apple_macros_plugins_macos/libFoundationMacros.dylib",
+        "open_apple_macros_plugins_macos/libFoundationModelsMacros.dylib",
+        "open_apple_macros_plugins_macos/libPreviewsMacros.dylib",
+        "open_apple_macros_plugins_macos/libSwiftDataMacros.dylib",
+        "open_apple_macros_plugins_macos/libSwiftUIMacros.dylib",
+    ],
+    cmd = "touch $(OUTS)",
+)
+
+filegroup(
+    name = "open_apple_macros_plugins",
+    srcs = [
+        ":open_apple_macros_plugins_linux",
+        ":open_apple_macros_plugins_macos",
+    ],
 )
 
 # The Linux Swift compiler and everything it needs at action time. rules_swift
@@ -218,19 +241,9 @@ toolchain(
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )
 
-# Mac-host variants: same targets, the Xcode-provided (or packaged) Darwin
-# compiler. The archive is required; without one the toolchain fails loudly.
-swift_toolchain(
-    name = "ios_swift_toolchain_darwin",
-    arch = "aarch64",
-    linker_inputs = ["@swift_darwin_aarch64//:ios_runtime"],
-    minimum_os_version = "18.0",
-    os = "ios",
-    parsed_version = "6.4.2",
-    swift_tools = ":darwin_swift_tools",
-    version_file = "@swift_sdk_version//:version.txt",
-)
-
+# Mac-host variants: same targets, the Darwin compiler backed by the staged
+# Xcode tree. The vendored rule wires the clean-room macro plugin server
+# (SwiftUI's @State and friends), which rules_swift's swift_toolchain does not.
 toolchain(
     name = "ios_swift_darwin",
     exec_compatible_with = [
@@ -238,19 +251,8 @@ toolchain(
         "@platforms//cpu:aarch64",
     ],
     target_compatible_with = ["@platforms//os:ios"],
-    toolchain = ":ios_swift_toolchain_darwin",
+    toolchain = ":ios_swift_toolchain_vendored",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
-)
-
-swift_toolchain(
-    name = "macos_swift_toolchain_darwin",
-    arch = "aarch64",
-    linker_inputs = ["@swift_darwin_aarch64//:macos_runtime"],
-    minimum_os_version = "14.0",
-    os = "macos",
-    parsed_version = "6.4.2",
-    swift_tools = ":darwin_swift_tools",
-    version_file = "@swift_sdk_version//:version.txt",
 )
 
 toolchain(
@@ -260,7 +262,7 @@ toolchain(
         "@platforms//cpu:aarch64",
     ],
     target_compatible_with = ["@platforms//os:macos"],
-    toolchain = ":macos_swift_toolchain_darwin",
+    toolchain = ":macos_swift_toolchain_vendored",
     toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )
 
@@ -296,16 +298,17 @@ macos_application(
 )
 
 
-load(":vendored_toolchain.bzl", "xapple_swift_toolchain")
-
 # Vendored rules_applecross toolchain rule backed by the hermetic
 # xcode_stage repository.
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "darwin_arm64",
     exec_cpu = "aarch64",
     exec_os = "macos",
     stage_repo = "@xcode_stage_macos",
+    swift_files = "@swift_darwin_aarch64//:essentials",
     swift_tools = ":darwin_swift_tools",
     target_os = "macos",
 )
@@ -324,10 +327,13 @@ xapple_swift_toolchain(
 
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored",
+    macro_plugin_markers = [":open_apple_macros_plugins"],
+    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
     cpu = "ios_arm64",
     exec_cpu = "aarch64",
     exec_os = "macos",
     stage_repo = "@xcode_stage_ios",
+    swift_files = "@swift_darwin_aarch64//:essentials",
     swift_tools = ":darwin_swift_tools",
     target_os = "ios",
 )

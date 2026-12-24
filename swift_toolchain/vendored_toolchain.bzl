@@ -11,7 +11,8 @@ def xapple_swift_toolchain(
         exec_os,
         target_os,
         macro_plugin_server = None,
-        macro_plugin_markers = []):
+        macro_plugin_markers = [],
+        swift_files = None):
     """Declares a Swift toolchain backed by an xcode_stage repository.
 
     Args:
@@ -22,10 +23,12 @@ def xapple_swift_toolchain(
       exec_cpu: The execution platform CPU.
       exec_os: The execution platform OS.
       target_os: The target platform OS.
-      macro_plugin_server: Optional clean-room macro plugin server for Linux
-        executors (e.g. OpenAppleMacrosServer).
-      macro_plugin_markers: Empty lib<Module>Macros.so files registering the
-        modules the server implements.
+      macro_plugin_server: Clean-room macro plugin server for the execution
+        platform (e.g. OpenAppleMacrosServer). Required for macOS executors.
+      macro_plugin_markers: Empty lib<Module>Macros.{so,dylib} files
+        registering the modules the server implements.
+      swift_files: Files of the Swift distribution `swift_tools` uses (for
+        swift-synthesize-interface). Defaults to `//swift_toolchain:swiftc`.
     """
     extra = {}
     if macro_plugin_server:
@@ -42,7 +45,7 @@ def xapple_swift_toolchain(
             Label(stage_repo + "//:BUILD.bazel").workspace_name,
         ),
         toolchain_files = stage_repo + "//:all",
-        swift_files = "//swift_toolchain:swiftc",
+        swift_files = swift_files or "//swift_toolchain:swiftc",
         swift_tools = swift_tools,
         default_unsupported_features = ["swift._supports_const_gather_protocols_list"],
         exec_os = exec_os,

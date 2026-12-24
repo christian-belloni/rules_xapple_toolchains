@@ -2,7 +2,7 @@ import SwiftUI
 
 // SwiftUI's interface imports framework overlays (and their Clang modules)
 // beyond the Foundation chain, and @State expands through the SwiftUI macro
-// plugin - which must be provided by a clean-room server on Linux executors.
+// plugin - provided on every executor by the clean-room server.
 public struct HelloView: View {
     @State private var counter = 0
 

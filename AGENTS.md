@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.6`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.7`.
 
 Known gaps:
 

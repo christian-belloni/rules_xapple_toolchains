@@ -258,7 +258,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "6vLvMTSQOBlxIg7YG2alH8twpSWeeMU66g1RZWqt8lQ=",
-        "usagesDigest": "CghweT0KveDgx07ZPq25vnviOmiGkuBChQZ5dYF1A44=",
+        "usagesDigest": "rwWGuCmYsfZdAFT/XwtQ3myA1M5qp81r3oKvuhJKNrM=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -266,7 +266,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.1.6",
+              "version": "0.1.7",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -290,16 +290,22 @@
               "tool": "OpenAppleMacrosServer",
               "version": "",
               "triples": [
+                "aarch64-apple-darwin",
                 "aarch64-unknown-linux-musl",
+                "x86_64-apple-darwin",
                 "x86_64-unknown-linux-musl"
               ],
               "urls": {
+                "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-aarch64-apple-darwin.tar.gz",
                 "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
+                "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-x86_64-apple-darwin.tar.gz",
                 "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz"
               },
               "url_template": "",
               "sha256s": {
+                "aarch64-apple-darwin": "59a26539c46396f83ad1e6957b42cc0f13c7bd84037583629c14c172b053f55e",
                 "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
+                "x86_64-apple-darwin": "d02ac87c530b63408816f6ceae7e82c1ee5af460a30dd86dff7803b689859d86",
                 "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5"
               }
             }
@@ -401,7 +407,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "I1A+dvUiIoyW+oEK+Gbo2QfVA2ZWIgc+MIBR7sgri+Q=",
+        "usagesDigest": "CowHRS4bit21JiE6StY+K+WS41hGVR8UJL8UaOSEfCY=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"

@@ -2,6 +2,19 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.7 (2026-12-24)
+- The macOS/iOS host toolchains (`macos_swift_darwin`, `ios_swift_darwin`)
+  now use the vendored rule backed by the staged Xcode tree, and wire the
+  OpenAppleMacros plugin server like the Linux toolchains. SwiftUI macros
+  (`@State`, ...) no longer depend on the host Xcode's plugin server, so
+  macOS-executor builds stay hermetic; only the macOS prebuilt server
+  (arm64 and x86_64) is added to the prebuilt tools.
+- `--config=hermetic-macos` no longer fails fetching the Linux aarch64 Swift
+  toolchain: the Darwin toolchains point `swift_files` at the Darwin Swift
+  distribution instead of the Linux `//swift_toolchain:swiftc`, and
+  `swift_linux_aarch64` reads its macOS standard library from `@macos_sdk`
+  like the x86_64 toolchain, so hermetic builds need no host Xcode.
+
 ## 0.1.6 (2026-12-23)
 - SwiftUI macros (`@State`, ...) expand on Linux executors through the
   OpenAppleMacros plugin server (prebuilt static Linux binary, v1.5.0),
