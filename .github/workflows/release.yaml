@@ -48,7 +48,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ inputs.tag_name || github.ref_name }}"
-          previous=$(git describe --tags --abbrev=0 "${tag}^" 2>/dev/null || echo "")
+          # Only version tags: other releases (e.g. open-apple-macros-v1.5.0)
+          # are tagged on the same history and must not be treated as the
+          # previous release.
+          previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${tag}^" 2>/dev/null || echo "")
           echo "previous_tag=$previous" >> "$GITHUB_OUTPUT"
           if [ -z "$previous" ]; then
             changed=true
