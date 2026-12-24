@@ -2,6 +2,24 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.9 (2026-12-24)
+- The hermetic `compiler-rt` builtins no longer compile
+  `lib/builtins/cpu_model/aarch64.c` for macOS or iOS. It defined
+  `__init_cpu_features_resolver`, `__aarch64_have_lse_atomics` and
+  `__aarch64_cpu_features`, which collide with the Rust standard library's
+  `compiler_builtins` when linking force-loaded Rust libraries
+  (`librust_core.a`) into C/C++/Swift binaries. Non-Rust C/C++ links keep
+  working, and other platforms keep FMV support.
+
+## 0.1.8 (2026-12-24)
+- The macOS and iOS SDK views now stage `System/Cryptexes/OS` framework,
+  private framework and Swift overlay stubs. In Xcode 27 SDKs, WebKit and
+  related frameworks are symlinks into that directory; `osx.frameworks(all =
+  True)` (and explicit framework selection) now resolves WebKit,
+  JavaScriptCore, SafariServices, AuthenticationServices, `_WebKit_SwiftUI`
+  and `_AuthenticationServices_SwiftUI` instead of dropping the dangling
+  links.
+
 ## 0.1.7 (2026-12-24)
 - The macOS/iOS host toolchains (`macos_swift_darwin`, `ios_swift_darwin`)
   now use the vendored rule backed by the staged Xcode tree, and wire the

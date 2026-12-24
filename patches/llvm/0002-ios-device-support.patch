@@ -1,6 +1,26 @@
 --- a/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
 +++ b/3rd_party/llvm-project/x.x/compiler-rt/compiler-rt.BUILD.bazel
-@@ -675,6 +675,7 @@
+@@ -340,8 +340,17 @@
+     name = "builtins_aarch64_arch_sources",
+     srcs = [
+         "lib/builtins/aarch64/fp_mode.c",
+-        "lib/builtins/cpu_model/aarch64.c",
+-    ],
++    ] + select({
++        # The Rust standard library's compiler_builtins already defines the
++        # AArch64 CPU feature symbols on Apple platforms and compiler-rt does
++        # not use outline atomics or FMV there. Compiling cpu_model/aarch64.c
++        # makes force-loaded Rust libraries fail with duplicate symbols.
++        "@platforms//os:ios": [],
++        "@platforms//os:macos": [],
++        "//conditions:default": [
++            "lib/builtins/cpu_model/aarch64.c",
++        ],
++    }),
+ )
+ 
+ filter_builtin_sources(
+@@ -675,6 +684,7 @@
      }),
      implementation_deps = select({
          "@platforms//os:macos": [],
@@ -8,7 +28,7 @@
          "@platforms//os:linux": [
              # TODO(cerisier): Provide only a subset of linux UAPI headers for musl.
              # https://github.com/hermeticbuild/hermetic-llvm/issues/146
-@@ -694,6 +695,9 @@
+@@ -694,6 +704,9 @@
          "@platforms//os:macos": [
              # on macOS we implicitly use SDK provided headers
          ],
@@ -18,7 +38,7 @@
          ":windows_msvc": [],
          "@platforms//os:windows": [
              "@mingw//:mingw_headers",
-@@ -767,6 +771,9 @@
+@@ -767,6 +780,9 @@
              "lib/builtins/cpu_model/aarch64/fmv/getauxval.inc",
          ],
          "@llvm//platforms/config:macos_aarch64": [
@@ -317,7 +337,7 @@
              "strip_prefix": from_archive.strip_prefix,
              "urls": from_archive.urls,
          }
-@@ -254,6 +365,79 @@
+@@ -254,6 +365,85 @@
                  **archive_kwargs
              )
  
@@ -355,6 +375,9 @@
 +            "usr/lib/libz*",
 +            "usr/lib/swift/**",
 +            "usr/lib/xcode-swift/**",
++            "System/Cryptexes/OS/System/Library/Frameworks/**",
++            "System/Cryptexes/OS/System/Library/PrivateFrameworks/**",
++            "System/Cryptexes/OS/usr/lib/swift/**",
 +            "System/Library/Frameworks/CoreFoundation.framework/*",
 +            "System/Library/Frameworks/Foundation.framework/*",
 +            "System/Library/Frameworks/UIKit.framework/*",
@@ -377,6 +400,9 @@
 +                "usr/lib/libz*",
 +                "usr/lib/swift/**",
 +                "usr/lib/xcode-swift/**",
++                "System/Cryptexes/OS/System/Library/Frameworks/**",
++                "System/Cryptexes/OS/System/Library/PrivateFrameworks/**",
++                "System/Cryptexes/OS/usr/lib/swift/**",
 +                "System/Library/Frameworks/**",
 +                "System/Library/PrivateFrameworks/**",
 +            ]
@@ -397,7 +423,7 @@
      metadata_kwargs = {}
      if bazel_features.external_deps.extension_metadata_has_reproducible:
          metadata_kwargs["reproducible"] = True
-@@ -262,7 +446,11 @@
+@@ -262,7 +452,11 @@
  
  _frameworks_tag = tag_class(
      attrs = {
@@ -410,7 +436,7 @@
      },
  )
  
-@@ -276,12 +464,29 @@
+@@ -276,12 +470,29 @@
      doc = "Include most usr/lib/*.tbd from the macOS SDK sysroot instead of only the minimal default set. Some libraries that are symlinks to frameworks are still excluded.",
  )
  
@@ -444,7 +470,7 @@
      },
  )
  
-@@ -295,6 +500,7 @@
+@@ -295,6 +506,7 @@
      tag_classes = {
          "from_archive": _from_archive_tag,
          "from_host": _from_host_tag,
