@@ -68,11 +68,11 @@ single_version_override(
     ],
 )
 
-# Cross-platform codesigning (native codesign on macOS, rcodesign elsewhere).
-bazel_dep(name = "rules_apple_codesign", version = "1.0.3")
+# Portable codesigning through rcodesign on every host, including macOS.
+bazel_dep(name = "rules_apple_codesign", version = "2.0.0")
 archive_override(
     module_name = "rules_apple_codesign",
-    integrity = "sha256-AK8C3QVM1L+YjCmuq8A821qndXRchJtoLPEr5EGreq0=",
-    strip_prefix = "rules_apple_codesign-1.0.3",
-    urls = ["https://github.com/christian-belloni/rules_apple_codesign/releases/download/v1.0.3/rules_apple_codesign-1.0.3.tar.gz"],
+    integrity = "sha256-1hdDGpX5THDp3iS7o7O1Wr6ih+/oJkNrCmL6dLd7GEo=",
+    strip_prefix = "rules_apple_codesign-2.0.0",
+    urls = ["https://github.com/christian-belloni/rules_apple_codesign/releases/download/v2.0.0/rules_apple_codesign-2.0.0.tar.gz"],
 )

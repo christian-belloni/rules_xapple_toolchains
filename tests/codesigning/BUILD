@@ -23,9 +23,9 @@ sh_test(
     ],
 )
 
-# The adapter with the checked-in throwaway certificate. On a Linux executor
-# the portable backend uses it; see portable_signing_test.sh for the
-# invocation.
+# The adapter with the checked-in throwaway certificate. The portable
+# rcodesign backend is used on every host, including macOS; see
+# portable_signing_test.sh for the invocation.
 codesigningtool(
     name = "adapter_with_certificate",
     certificate = "test_certificate.p12",
@@ -42,10 +42,12 @@ sh_test(
     srcs = ["portable_signing_test.sh"],
     args = [
         "$(rootpath :adapter_with_certificate)",
+        "$(rootpath //tools:codesigningtool)",
         "$(rootpath :macho_fixture)",
     ],
     data = [
         ":adapter_with_certificate",
+        "//tools:codesigningtool",
         ":macho_fixture",
     ],
     tags = ["manual"],

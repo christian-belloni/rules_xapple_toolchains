@@ -1,7 +1,7 @@
 #!/bin/bash
 # Generated adapter: rules_apple's codesigning tool CLI ->
-# rules_apple_codesign's wrapper. rules_apple signs in place; the wrapper
-# signs a copy, which is copied back.
+# rules_apple_codesign's portable rcodesign wrapper. rules_apple signs in
+# place; the wrapper signs a copy, which is copied back.
 set -euo pipefail
 
 runfiles_root="${RUNFILES_DIR:-}"
@@ -36,7 +36,6 @@ resolve() {
 }
 
 wrapper="$(resolve "%{wrapper}")"
-identity="%{identity}"
 certificate=""
 if [[ -n "%{certificate}" ]]; then
   certificate="$(resolve "%{certificate}")"
@@ -51,11 +50,12 @@ directories=()
 signed=()
 entitlements=""
 profile=""
+requested_identity=""
 disable_timestamp=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --codesign) shift 2 ;;
-    --identity) identity="$2"; shift 2 ;;
+    --identity) requested_identity="$2"; shift 2 ;;
     --entitlements) entitlements="$2"; shift 2 ;;
     --mobileprovision) profile="$2"; shift 2 ;;
     --signed_path) signed+=("$2"); shift 2 ;;
@@ -68,9 +68,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -n "$profile" && -z "$entitlements" ]]; then
-  echo "codesigningtool: entitlements must be provided when signing with a provisioning profile" >&2
-  exit 2
+# rules_apple embeds the provisioning profile itself and passes
+# --mobileprovision only so its native signer can look up an identity.
+# rcodesign signs with the configured PKCS#12 certificate, or ad-hoc when none
+# is configured; the profile never needs entitlements for nested frameworks.
+if [[ -z "$certificate" && ( -n "$profile" || ( -n "$requested_identity" && "$requested_identity" != "-" ) ) ]]; then
+  echo "codesigningtool: no certificate configured; signing ad-hoc (the provisioning profile is embedded by rules_apple and is not used to select an identity)" >&2
 fi
 
 # rules_apple's --directory_to_sign signs each non-hidden entry of the
@@ -114,14 +117,11 @@ for input in "${unsigned[@]}"; do
   output="$workdir/output-$index"
 
   args=(--input "$input" --output "$output")
-  if [[ -n "$identity" ]]; then
-    args+=(--identity "$identity")
-  fi
   if [[ -n "$certificate" ]]; then
     args+=(--certificate "$certificate")
-  fi
-  if [[ -n "$password_path" ]]; then
-    args+=(--password-path "$password_path")
+    if [[ -n "$password_path" ]]; then
+      args+=(--password-path "$password_path")
+    fi
   fi
   if [[ -n "$entitlements" ]]; then
     args+=(--entitlements "$entitlements")

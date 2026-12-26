@@ -2,6 +2,19 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.10 (2026-12-26)
+- Codesigning now uses the portable `rcodesign` backend on every host,
+  including macOS, through `rules_apple_codesign 2.0.0`. The native Apple
+  `codesign`/`productsign` backend and keychain identities are no longer
+  supported; `@rules_apple_codesign//toolchains:portable` is the only
+  registered codesign toolchain.
+- The codesigning adapter accepts rules_apple's `--mobileprovision` on nested
+  framework directory signing without requiring entitlements and does not
+  forward the profile or `--identity` to `rcodesign` (rules_apple embeds the
+  profile itself). A configured PKCS#12 certificate and password are
+  forwarded; without a certificate it signs ad-hoc, warning when a profile or
+  non-ad-hoc identity was requested.
+
 ## 0.1.9 (2026-12-24)
 - The hermetic `compiler-rt` builtins no longer compile
   `lib/builtins/cpu_model/aarch64.c` for macOS or iOS. It defined

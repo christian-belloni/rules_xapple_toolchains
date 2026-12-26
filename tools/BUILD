@@ -78,12 +78,11 @@ py_library(
     imports = ["."],
 )
 
-# Adapter for rules_apple's codesigning tool, backed by the
-# rules_apple_codesign toolchain (native codesign on macOS, rcodesign
-# elsewhere). The no-op below stays for comparison.
+# Adapter for rules_apple's codesigning tool, backed by the portable
+# rules_apple_codesign (rcodesign) toolchain on every host. The no-op below
+# stays for comparison.
 codesigningtool(
     name = "codesigningtool",
-    identity = "",
     visibility = ["//visibility:public"],
 )
 

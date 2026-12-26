@@ -47,5 +47,5 @@ register_toolchains(
     "@rules_xapple_toolchains//swift_toolchain:ios_swift_toolchain_vendored_toolchain",
 )
 
-# Codesigning toolchains (native on macOS, portable elsewhere).
-register_toolchains("@rules_apple_codesign//toolchains:all")
+# Codesigning toolchain: portable rcodesign on every host, including macOS.
+register_toolchains("@rules_apple_codesign//toolchains:portable")

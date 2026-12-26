@@ -25,7 +25,7 @@ download.
   Xcode/SDK metadata fields in `Info.plist`.
 - `//tools:codesigningtool` adapts rules_apple's signing tool to
   [rules_apple_codesign](https://github.com/christian-belloni/rules_apple_codesign):
-  Apple's `codesign` on macOS hosts, portable `rcodesign` elsewhere.
+  portable `rcodesign` on every host, including macOS.
 
 ## Setup
 
@@ -425,15 +425,15 @@ and additions, minor releases may break the 0.x API (announced in
 | Bazel | 9.4.0 (see `.bazelversion`); bzlmod required |
 | Targets | macOS arm64 and iOS device arm64 (tested); macOS x86_64 is declared but untested |
 | Apple inputs | SDK archives produced from Xcode (they carry the Xcode Swift resource directory); the swift.org Swift release is matched to the SDK |
-| Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; provisioning-profile driven signing |
+| Not supported | iOS simulator, tvOS, watchOS, visionOS, Catalyst; provisioning-profile driven identity selection |
 
 ## Design
 
 - `//toolchains:mac_tools` implements rules_apple's Mac tools toolchain. It
   forwards the portable Python tools from rules_apple's own toolchain and
   overrides the Xcode-bound tools:
-  - `codesigningtool`: an adapter over `rules_apple_codesign` (Apple
-    `codesign` on macOS, `rcodesign` elsewhere) that translates rules_apple's
+  - `codesigningtool`: an adapter over `rules_apple_codesign` (portable
+    `rcodesign` on every host, including macOS) that translates rules_apple's
     in-place CLI and copies the signed result back.
   - `environment_plist_tool`: generates the bundle environment plist from the
     platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
@@ -486,7 +486,7 @@ bazel build --config=macos //...
 
 ## Known limitations
 
-- Signing goes through `rules_apple_codesign`: ad-hoc and certificate-based signatures work, but provisioning profiles are not applied, and the portable (`rcodesign`) backend needs a PKCS#12 certificate (ad-hoc identities are macOS-only).
+- Signing goes through `rules_apple_codesign`'s portable `rcodesign` backend on every host, including macOS. Ad-hoc signatures work everywhere; certificate-backed signing requires a PKCS#12 certificate and password file on the `codesigningtool` target. `rules_apple` embeds the provisioning profile, but the portable backend does not select an identity from it; a profile or non-ad-hoc identity without a configured certificate falls back to ad-hoc with a warning.
 - `xctoolrunner` is provided by the Rust implementation in
   `@rules_xapple_toolchains//tools` and is
   wired into rules_apple's Mac tools toolchain, where it also acts as the

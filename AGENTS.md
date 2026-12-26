@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.9`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.10`.
 
 Known gaps:
 
@@ -53,9 +53,11 @@ Known gaps:
   rules_apple's debug symbols partial. `install_name_tool` only appears in a
   docstring, so there is nothing to wire there.
 - Code signing runs through `//tools:codesigningtool`, an adapter over
-  rules_apple_codesign (Apple `codesign` on macOS hosts, `rcodesign` on
-  Linux): ad-hoc and certificate signing work, but provisioning profiles are
-  not applied and app groups are not supported.
+  rules_apple_codesign's portable `rcodesign` backend on every host,
+  including macOS: ad-hoc and PKCS#12 certificate signing work. rules_apple
+  embeds the provisioning profile, but no identity is derived from it; a
+  profile/identity without a configured certificate falls back to ad-hoc with
+  a warning. App groups are not supported.
 - iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
 - Asset identifier hash is unknown (a placeholder is used consistently).
 - The Swift toolchain relies on the worker userland for libgcc_s, libstdc++,
