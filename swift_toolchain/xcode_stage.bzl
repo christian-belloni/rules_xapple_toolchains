@@ -58,9 +58,9 @@ def _xcode_stage_repo_impl(rctx):
             rctx.watch_tree(resource_sdk)
     xcode_swift = resource_sdk.get_child("usr").get_child("lib").get_child("xcode-swift")
     if not xcode_swift.exists:
-        # The Apple CDN SDK carries no Xcode resource directory; fall back
-        # to its own Swift standard library so the stage stays fetchable.
-        xcode_swift = resource_sdk.get_child("usr").get_child("lib").get_child("swift")
+        # The Apple CDN SDK (or an older archive) carries no Xcode resource
+        # directory; fall back to the staged SDK's own Swift standard library.
+        xcode_swift = sdk.get_child("usr").get_child("lib").get_child("swift")
     toolchain_usr = "{}/Toolchains/XcodeDefault.xctoolchain/usr".format(developer)
     _mirror(rctx, xcode_swift, toolchain_usr + "/lib/swift")
     rctx.execute(["mkdir", "-p", toolchain_usr + "/bin"])

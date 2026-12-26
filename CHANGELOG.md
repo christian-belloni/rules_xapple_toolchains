@@ -2,6 +2,15 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.14 (2026-12-27)
+- `xcode_stage_ios` now reads the Xcode Swift resource directory (including
+  per-platform prebuilt Swift modules) from the shared macOS SDK archive
+  instead of falling back to the iPhoneOS SDK's textual Swift interface. This
+  fixes `no such module 'SwiftShims'` and "this SDK is not supported by the
+  compiler" errors on iOS Swift builds.
+- The macOS and iOS SDK views now stage `System/Library/SubFrameworks/**`,
+  fixing UIKit/SwiftUI header imports such as `<UIUtilities/UIDefines.h>`.
+
 ## 0.1.13 (2026-12-26)
 - Patched `plisttool.py` now parses the non-XML plist forms that macOS
   `plutil` used to normalize, without invoking `plutil`: empty/whitespace
