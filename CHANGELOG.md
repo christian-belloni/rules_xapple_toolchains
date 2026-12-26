@@ -2,6 +2,14 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.12 (2026-12-26)
+- Package assembly no longer shells out to macOS-only `plutil`. The
+  `rules_apple` `compile_plist` action for `.plist`/`.strings` resources now
+  runs the hermetic `//tools:plist_compiler`: XML/binary plists are rewritten
+  as binary plists with Python `plistlib`, and `.strings` files are preserved
+  verbatim. `plisttool.py` also uses `plistlib` only, with no `plutil`
+  fallback.
+
 ## 0.1.11 (2026-12-26)
 - The codesigning adapter restores owner-write permissions on the destination
   before copying signed output back. Bazel outputs and earlier signing steps

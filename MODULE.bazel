@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.1.11",
+    version = "0.1.12",
     # The public API is declared in docs/api-stability.md. Bump only for
     # breaking changes that cannot be expressed as a version change.
     compatibility_level = 1,
@@ -72,7 +72,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.1.11",
+    version = "0.1.12",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {

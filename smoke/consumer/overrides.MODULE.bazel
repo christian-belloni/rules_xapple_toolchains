@@ -48,6 +48,7 @@ single_version_override(
         "//patches/rules_apple:0008-llvm-strip.patch",
         "//patches/rules_apple:0009-ibtool-device-table.patch",
         "//patches/rules_apple:0010-tree-artifacts-default.patch",
+        "//patches/rules_apple:0011-hermetic-plist-compiler.patch",
     ],
 )
 

@@ -12,6 +12,10 @@ macos_application(
     exec_properties = {"mutates_inputs": "1"},
     infoplists = ["Info.plist"],
     minimum_os_version = "14.0",
+    resources = [
+        "Extra.plist",
+        "Localizable.strings",
+    ],
     deps = [":main"],
     visibility = ["//visibility:public"],
 )

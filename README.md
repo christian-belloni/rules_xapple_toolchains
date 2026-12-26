@@ -456,13 +456,14 @@ Patches are applied with `single_version_override` and are listed in
 | `apple_support` | `0001-drop-requires-darwin.patch` | hermetic Apple tools don't need a Darwin execution platform |
 | `rules_apple` | `0001-linux-execution.patch` | public toolchain types, move macOS exec constraints to toolchain declarations |
 | `rules_apple` | `0002-linux-cc-toolchain-forwarder.patch` | the default cc toolchain forwarder is not macOS-only |
-| `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes plists with `plistlib`, falling back to `plutil` |
+| `rules_apple` | `0003-plisttool-without-plutil.patch` | plisttool reads/writes XML and binary plists with `plistlib` instead of `plutil` |
 | `rules_apple` | `0004-cpp-link-for-objc-executable.patch` | link through C++ variables; hermetic-llvm has no library expansion for `objc-executable` |
 | `rules_apple` | `0005-bundletool-writable-tree.patch` | reuse a pre-created read-only output tree instead of removing it |
 | `rules_apple` | `0007-remote-unsigned-bundling.patch` | unsigned device bundles may be built remotely |
 | `rules_apple` | `0008-llvm-strip.patch` | binary stripping runs the hermetic `llvm-strip` instead of `xcrun strip` |
 | `rules_apple` | `0009-ibtool-device-table.patch` | pass the SDK's ibtool device canvas table to the storyboard compiler |
 | `rules_apple` | `0010-tree-artifacts-default.patch` | default Apple bundle rules to tree artifacts instead of archives |
+| `rules_apple` | `0011-hermetic-plist-compiler.patch` | compile `.plist`/`.strings` resources with the hermetic `//tools:plist_compiler` instead of host `plutil` |
 | `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
 | `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, resource directory, deployment target on the triple, Xcode SDK triple fallback |
 | `rules_swift` | `0002-macro-expansion-keep-file.patch` | actiond drops empty tree artifacts; keep a marker in the macro-expansion output |

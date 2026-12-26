@@ -47,6 +47,8 @@ def _xapple_mac_tools_toolchain_impl(ctx):
     fields.update(_llvm_tools(ctx))
     # Not an upstream field: the ibtool actions read it through this toolchain.
     fields["ibtool_device_table"] = ctx.file.ibtool_device_table
+    # Not an upstream field: compile_plist uses it instead of host plutil.
+    fields["plist_compiler"] = ctx.attr.plist_compiler.files_to_run
     return [platform_common.ToolchainInfo(mac_tools_info = struct(**fields))]
 
 xapple_mac_tools_toolchain = rule(
@@ -74,6 +76,11 @@ xapple_mac_tools_toolchain = rule(
         "ibtool_device_table": attr.label(
             allow_single_file = True,
             default = Label("@ibtool_device_table//:ibtool_devices.json"),
+        ),
+        "plist_compiler": attr.label(
+            cfg = "exec",
+            executable = True,
+            default = Label("//tools:plist_compiler"),
         ),
     },
     doc = "Mac tools toolchain variant that can run on a Linux executor.",

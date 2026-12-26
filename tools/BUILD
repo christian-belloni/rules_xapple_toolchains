@@ -107,6 +107,20 @@ py_binary(
     visibility = ["//visibility:public"],
 )
 
+py_library(
+    name = "plist_compiler_lib",
+    srcs = ["plist_compiler.py"],
+    imports = ["."],
+)
+
+py_binary(
+    name = "plist_compiler",
+    srcs = ["plist_compiler.py"],
+    legacy_create_init = 0,
+    main = "plist_compiler.py",
+    visibility = ["//visibility:public"],
+)
+
 py_binary(
     name = "tool_check",
     srcs = ["tool_check.py"],
@@ -115,5 +129,6 @@ py_binary(
     deps = [
         ":codesigningtool_lib",
         ":environment_plist_lib",
+        ":plist_compiler_lib",
     ],
 )

@@ -1,0 +1,75 @@
+diff -ruN a/apple/internal/partials/support/resources_support.bzl b/apple/internal/partials/support/resources_support.bzl
+--- a/apple/internal/partials/support/resources_support.bzl
++++ b/apple/internal/partials/support/resources_support.bzl
+@@ -576,6 +576,7 @@
+ def _plists_and_strings(
+         *,
+         actions,
++        apple_mac_toolchain_info,
+         mac_exec_group,
+         files,
+         force_binary = False,
+@@ -626,6 +627,7 @@
+         processed_origins[plist_file.short_path] = [file.short_path]
+         resource_actions.compile_plist(
+             actions = actions,
++            apple_mac_toolchain_info = apple_mac_toolchain_info,
+             input_file = file,
+             mac_exec_group = mac_exec_group,
+             output_file = plist_file,
+diff -ruN a/apple/internal/resource_actions/plist.bzl b/apple/internal/resource_actions/plist.bzl
+--- a/apple/internal/resource_actions/plist.bzl
++++ b/apple/internal/resource_actions/plist.bzl
+@@ -82,11 +82,19 @@
+         xcode_config = platform_prerequisites.xcode_version_config,
+     )
+ 
+-def compile_plist(*, actions, mac_exec_group, input_file, output_file, platform_prerequisites):
++def compile_plist(
++        *,
++        actions,
++        apple_mac_toolchain_info,
++        mac_exec_group,
++        input_file,
++        output_file,
++        platform_prerequisites):
+     """Creates an action that compiles plist and strings files.
+ 
+     Args:
+       actions: The actions provider from `ctx.actions`.
++      apple_mac_toolchain_info: Struct of tools from the shared Apple toolchain.
+       input_file: The property list file that should be converted.
+       mac_exec_group: The execution group for Mac tools.
+       output_file: The file reference for the output plist.
+@@ -97,24 +105,17 @@
+     else:
+         mnemonic = "CompilePlist"
+ 
+-    # This command will check whether the input file is non-empty, and then
+-    # execute the version of plutil that takes the file directly. If the file is
+-    # empty, it will echo an new line and then pipe it into plutil. We do this
+-    # to handle empty files as plutil doesn't handle them very well.
+-    plutil_command = "plutil -convert binary1 -o %s --" % shell.quote(output_file.path)
+-    complete_command = ("if [[ -s {in_file} ]] ; then {plutil_command} {in_file} ; " +
+-                        "elif [[ -f {in_file} ]] ; then echo | {plutil_command} - ; " +
+-                        "else exit 1 ; " +
+-                        "fi").format(
+-        in_file = shell.quote(input_file.path),
+-        plutil_command = plutil_command,
+-    )
+-    apple_support.run_shell(
++    plist_compiler = getattr(apple_mac_toolchain_info, "plist_compiler", None)
++    if plist_compiler == None:
++        fail("The selected Mac tools toolchain provides no plist_compiler")
++
++    apple_support.run(
+         actions = actions,
+         apple_fragment = platform_prerequisites.apple_fragment,
+-        command = complete_command,
++        arguments = [input_file.path, output_file.path],
+         env = shared_environment.default_env,
+         exec_group = mac_exec_group,
++        executable = plist_compiler,
+         inputs = [input_file],
+         mnemonic = mnemonic,
+         outputs = [output_file],

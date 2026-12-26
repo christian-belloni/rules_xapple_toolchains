@@ -21,5 +21,11 @@ if [[ ! -f "$app/Contents/MacOS/HelloApp" ]]; then
   echo "missing Contents/MacOS/HelloApp in $app" >&2
   exit 1
 fi
+for resource in Extra.plist Localizable.strings; do
+  if [[ ! -f "$app/Contents/Resources/$resource" ]]; then
+    echo "missing Contents/Resources/$resource in $app" >&2
+    exit 1
+  fi
+done
 
 echo "macOS application bundle OK: $app"
