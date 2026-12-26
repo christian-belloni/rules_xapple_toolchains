@@ -7,7 +7,7 @@ template="$1"
 stub="$2"
 
 workdir="$(mktemp -d)"
-trap 'rm -rf "$workdir"' EXIT
+trap 'chmod -R u+w "$workdir" 2>/dev/null || true; rm -rf "$workdir"' EXIT
 
 # Fake runfiles tree: the template resolves the wrapper and credentials below
 # its root. The wrapper sits under the canonical main-repository directory,
@@ -181,5 +181,25 @@ read_record
 "$ad_hoc" --codesign /usr/bin/codesign --identity - \
   --target_to_sign "$workdir/tool" --signed_path "$workdir/tool" --
 [[ ! -s "$record" ]] || { echo "signed path was signed again" >&2; exit 1; }
+
+# Read-only destination trees and files (Bazel outputs and earlier signing
+# steps) are made writable before the signed output is copied back.
+mkdir -p "$workdir/ReadOnly.bundle/Contents/_CodeSignature"
+printf 'binary' > "$workdir/ReadOnly.bundle/Contents/MacOSBinary"
+printf 'resource' > "$workdir/ReadOnly.bundle/Contents/_CodeSignature/CodeResources"
+chmod 444 "$workdir/ReadOnly.bundle/Contents/MacOSBinary" \
+  "$workdir/ReadOnly.bundle/Contents/_CodeSignature/CodeResources"
+chmod 555 "$workdir/ReadOnly.bundle/Contents/_CodeSignature" \
+  "$workdir/ReadOnly.bundle/Contents" "$workdir/ReadOnly.bundle"
+printf 'binary' > "$workdir/readonly_tool"
+chmod 444 "$workdir/readonly_tool"
+: > "$record"
+"$ad_hoc" --codesign /usr/bin/codesign --identity - --force \
+  --target_to_sign "$workdir/ReadOnly.bundle" \
+  --target_to_sign "$workdir/readonly_tool" --
+read_record
+[[ ${#lines[@]} -eq 2 ]] || {
+  echo "expected 2 read-only copy-back invocations, got ${#lines[@]}: ${lines[*]}" >&2; exit 1
+}
 
 echo "codesigningtool adapter OK"

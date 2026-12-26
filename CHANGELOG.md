@@ -2,6 +2,13 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.11 (2026-12-26)
+- The codesigning adapter restores owner-write permissions on the destination
+  before copying signed output back. Bazel outputs and earlier signing steps
+  can leave nested bundles read-only, which made final bundle signing fail
+  with `Permission denied` when overwriting nested apps and extensions. The
+  adapter's temporary work directory cleanup also handles read-only files.
+
 ## 0.1.10 (2026-12-26)
 - Codesigning now uses the portable `rcodesign` backend on every host,
   including macOS, through `rules_apple_codesign 2.0.0`. The native Apple

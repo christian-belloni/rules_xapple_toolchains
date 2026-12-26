@@ -108,8 +108,14 @@ if [[ ${#unsigned[@]} -eq 0 ]]; then
   exit 0
 fi
 
+make_writable() {
+  local path="$1"
+  find -P "$path" -type d -exec chmod u+w {} + 2>/dev/null || true
+  find -P "$path" -type f -exec chmod u+w {} + 2>/dev/null || true
+}
+
 workdir=$(mktemp -d "${TMPDIR:-/tmp}/xapple-codesign.XXXXXX")
-trap 'rm -rf "$workdir"' EXIT
+trap 'chmod -R u+w "$workdir" 2>/dev/null || true; rm -rf "$workdir"' EXIT
 
 index=0
 for input in "${unsigned[@]}"; do
@@ -132,7 +138,9 @@ for input in "${unsigned[@]}"; do
 
   "$wrapper" "${args[@]}"
 
-  # Sign in place: copy the signed output back over the original.
+  # Sign in place: copy the signed output back over the original. Earlier
+  # signing steps and Bazel outputs can leave the destination read-only.
+  make_writable "$input"
   if [[ -d "$input" ]]; then
     cp -a "$output/." "$input/"
   else
