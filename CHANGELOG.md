@@ -2,6 +2,15 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.13 (2026-12-26)
+- Patched `plisttool.py` now parses the non-XML plist forms that macOS
+  `plutil` used to normalize, without invoking `plutil`: empty/whitespace
+  input, XML with leading whitespace/BOM or a DOCTYPE without an XML
+  declaration, JSON, and old-style OpenStep plists/`.strings` entries. This
+  fixes `CompileRootInfoPlist` failing with `Invalid file` on non-XML plist
+  fragments such as `Info_additional_plist.plist`. `//tools:plist_compiler`
+  uses the same parser.
+
 ## 0.1.12 (2026-12-26)
 - Package assembly no longer shells out to macOS-only `plutil`. The
   `rules_apple` `compile_plist` action for `.plist`/`.strings` resources now

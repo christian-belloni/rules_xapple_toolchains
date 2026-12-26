@@ -38,6 +38,30 @@ def main():
     with open(strings_input, "rb") as original, open(strings_output, "rb") as copied:
         assert original.read() == copied.read(), "strings file changed"
 
+    # Formats plutil accepted, but plistlib alone does not parse directly.
+    parser_cases = {
+        "empty.plist": (b"  \n", {}),
+        "leading_xml.plist": (
+            b'\n  <?xml version="1.0"?>'
+            b'<plist version="1.0"><dict><key>a</key><string>b</string></dict></plist>',
+            {"a": "b"},
+        ),
+        "json.plist": (b'{"a": 1, "b": true}', {"a": 1, "b": True}),
+        "old_style.plist": (b'{ a = "b"; }', {"a": "b"}),
+        "strings_style.plist": (b'"a" = "b";\n', {"a": "b"}),
+    }
+    for name, (data, expected) in parser_cases.items():
+        assert plist_compiler.parse_plist_bytes(data) == expected, name
+    legacy_input = os.path.join(workdir, "Legacy.plist")
+    legacy_output = os.path.join(workdir, "Legacy.binary.plist")
+    with open(legacy_input, "wb") as plist_file:
+        plist_file.write(b'{ key = "value"; }')
+    plist_compiler.compile_plist(legacy_input, legacy_output)
+    with open(legacy_output, "rb") as plist_file:
+        assert plist_file.read(6) == b"bplist", "legacy plist is not binary"
+    with open(legacy_output, "rb") as plist_file:
+        assert plistlib.load(plist_file) == {"key": "value"}
+
     assert codesigningtool.main(["--directory_to_sign", os.path.join(workdir, "App.app")]) == 0
 
     print("portable Apple tools OK")
