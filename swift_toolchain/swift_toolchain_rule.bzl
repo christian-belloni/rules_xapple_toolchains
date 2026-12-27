@@ -311,31 +311,41 @@ def _make_tool_configs(additional_tools, swift_tools, synthesize_interface, deve
 def _synthesis_module_cache_configurator(prerequisites, args):
     args.add("-module-cache-path", prerequisites.output_file.dirname + "/_swift_module_cache")
 
-def _swift_linkopts_cc_info(swift_platform_name, sdk_platform, toolchain_label):
+def _has_inputs_under(files, directory):
+    """Whether any linker input lives below the given directory."""
+    prefix = directory + "/"
+    for file in files:
+        if file.path.startswith(prefix):
+            return True
+    return False
+
+def _swift_linkopts_cc_info(developer_dir, swift_platform_name, sdk_platform, exec_os, toolchain_label, linker_inputs):
     """Returns a CcInfo with linker flags for Swift standard library linking."""
 
-    # Both wrapped_clang ports expand this from their own DEVELOPER_DIR, so the
-    # paths follow whichever Xcode is linking: the staged tree on an executor,
-    # the installed one when the link runs on a Mac. Naming the staged tree
-    # outright would point a local link at Apple frameworks that were stubbed
-    # for cross compilation, and it would find, for instance, an XCTest
-    # exporting a single symbol.
-    swift_lib_dir = "__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/" + swift_platform_name
-    platform_developer_dir = "__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/" + sdk_platform + ".platform/Developer"
+    # The Xcode-shaped staged tree is the developer directory passed to the
+    # compiler; use it directly instead of a wrapped_clang placeholder, which
+    # the hermetic link wrapper does not expand.
+    swift_lib_dir = developer_dir + "/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/" + swift_platform_name
+    platform_developer_dir = developer_dir + "/Platforms/" + sdk_platform + ".platform/Developer"
     platform_developer_framework_dir = platform_developer_dir + "/Library/Frameworks"
     platform_developer_lib_dir = platform_developer_dir + "/usr/lib"
 
     # Back-deployment libraries, as rules_swift's Xcode toolchain adds.
-    swift_back_deployment_dir = "__BAZEL_XCODE_DEVELOPER_DIR__/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/" + swift_platform_name
+    swift_back_deployment_dir = developer_dir + "/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/" + swift_platform_name
 
-    linkopts = [
-        "-L" + swift_lib_dir,
-        "-L" + swift_back_deployment_dir,
-        "-L/usr/lib/swift",
-        "-L" + platform_developer_lib_dir,
-        "-Wl,-objc_abi_version,2",
-        "-F" + platform_developer_framework_dir,
-    ]
+    linkopts = ["-Wl,-objc_abi_version,2"]
+    # Only pass directories that contain staged linker inputs, so sandboxed
+    # link actions do not warn about missing directories.
+    if _has_inputs_under(linker_inputs, swift_lib_dir):
+        linkopts.append("-L" + swift_lib_dir)
+    if _has_inputs_under(linker_inputs, swift_back_deployment_dir):
+        linkopts.append("-L" + swift_back_deployment_dir)
+    if exec_os == "macos":
+        linkopts.append("-L/usr/lib/swift")
+    if _has_inputs_under(linker_inputs, platform_developer_lib_dir):
+        linkopts.append("-L" + platform_developer_lib_dir)
+    if _has_inputs_under(linker_inputs, platform_developer_framework_dir):
+        linkopts.append("-F" + platform_developer_framework_dir)
 
     return CcInfo(
         linking_context = cc_common.create_linking_context(
@@ -343,14 +353,15 @@ def _swift_linkopts_cc_info(swift_platform_name, sdk_platform, toolchain_label):
                 cc_common.create_linker_input(
                     owner = toolchain_label,
                     user_link_flags = depset(linkopts),
+                    additional_inputs = depset(linker_inputs),
                 ),
             ]),
         ),
     )
 
-def _test_linking_context(sdk_platform, toolchain_label):
+def _test_linking_context(developer_dir, sdk_platform, toolchain_label, linker_inputs):
     """Returns a CcLinkingContext with linker flags for test binaries."""
-    platform_developer_dir = "__BAZEL_XCODE_DEVELOPER_DIR__/Platforms/" + sdk_platform + ".platform/Developer"
+    platform_developer_dir = developer_dir + "/Platforms/" + sdk_platform + ".platform/Developer"
     platform_developer_framework_dir = platform_developer_dir + "/Library/Frameworks"
     platform_developer_lib_dir = platform_developer_dir + "/usr/lib"
 
@@ -361,17 +372,24 @@ def _test_linking_context(sdk_platform, toolchain_label):
     linkopts = [
         "-Wl,-weak_framework,XCTest",
         "-Wl,-weak-lXCTestSwiftSupport",
-        "-Wl,-rpath," + platform_developer_framework_dir,
-        "-Wl,-rpath," + platform_developer_lib_dir,
-        "-F" + platform_developer_framework_dir,
-        "-L" + platform_developer_lib_dir,
     ]
+    if _has_inputs_under(linker_inputs, platform_developer_framework_dir):
+        linkopts.extend([
+            "-Wl,-rpath," + platform_developer_framework_dir,
+            "-F" + platform_developer_framework_dir,
+        ])
+    if _has_inputs_under(linker_inputs, platform_developer_lib_dir):
+        linkopts.extend([
+            "-Wl,-rpath," + platform_developer_lib_dir,
+            "-L" + platform_developer_lib_dir,
+        ])
 
     return cc_common.create_linking_context(
         linker_inputs = depset([
             cc_common.create_linker_input(
                 owner = toolchain_label,
                 user_link_flags = depset(linkopts),
+                additional_inputs = depset(linker_inputs),
             ),
         ]),
     )
@@ -593,12 +611,7 @@ def _swift_toolchain_impl(ctx):
                 _make_resource_directory_configurator(developer_dir),
             ],
         ),
-    ] + _developer_dir_prefix_maps("__BAZEL_XCODE_DEVELOPER_DIR__")
-
-    if ctx.attr.exec_os == "macos":
-        # There __BAZEL_XCODE_DEVELOPER_DIR__ is the installed Xcode, not the
-        # staged tree the SDKs come from.
-        action_configs.extend(_developer_dir_prefix_maps(developer_dir))
+    ] + _developer_dir_prefix_maps(developer_dir)
 
     selected_plugin_markers = []
     if ctx.attr.macro_plugin_server:
@@ -750,16 +763,22 @@ def _swift_toolchain_impl(ctx):
     if is_simulator:
         swift_platform_name = swift_platform_name.replace("os", "simulator") if swift_platform_name.endswith("os") else swift_platform_name + "simulator"
 
+    linker_inputs = ctx.files.swift_linker_inputs
     swift_linkopts = _swift_linkopts_cc_info(
+        developer_dir = developer_dir,
         swift_platform_name = swift_platform_name,
         sdk_platform = sdk_platform,
+        exec_os = ctx.attr.exec_os,
         toolchain_label = ctx.label,
+        linker_inputs = linker_inputs,
     )
 
     # Build test linking context
     test_linking_ctx = _test_linking_context(
+        developer_dir = developer_dir,
         sdk_platform = sdk_platform,
         toolchain_label = ctx.label,
+        linker_inputs = linker_inputs,
     )
 
     def _entry_point_linkopts_provider(*, entry_point_name):
@@ -908,6 +927,10 @@ swift_toolchain = rule(
         "swift_files": attr.label(
             allow_files = True,
             doc = "The files of swift_tools' Swift distribution, for swift-synthesize-interface.",
+        ),
+        "swift_linker_inputs": attr.label(
+            allow_files = True,
+            doc = "Swift runtime stubs, back-deployment libraries and developer frameworks staged as link inputs.",
         ),
         "swift_tools": attr.label(
             mandatory = True,

@@ -72,6 +72,22 @@ def _xcode_stage_repo_impl(rctx):
     srcs = glob(["Xcode.app/**"], exclude_directories = 1),
     visibility = ["//visibility:public"],
 )
+
+# The Swift runtime/back-deployment libraries and developer frameworks that
+# link actions need staged into their sandboxes.
+filegroup(
+    name = "swift_linker_inputs",
+    srcs = glob([
+        "Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/**/*.tbd",
+        "Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/**/*.a",
+        "Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/**/*.dylib",
+        "Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/**/*.a",
+        "Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-6.2/**/*.dylib",
+        "Xcode.app/Contents/Developer/Platforms/*.platform/Developer/usr/lib/**",
+        "Xcode.app/Contents/Developer/Platforms/*.platform/Developer/Library/Frameworks/**",
+    ], allow_empty = True),
+    visibility = ["//visibility:public"],
+)
 """,
     )
 

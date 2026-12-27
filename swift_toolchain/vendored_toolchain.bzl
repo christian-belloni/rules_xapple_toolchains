@@ -46,6 +46,7 @@ def xapple_swift_toolchain(
         ),
         toolchain_files = stage_repo + "//:all",
         swift_files = swift_files or "//swift_toolchain:swiftc",
+        swift_linker_inputs = stage_repo + "//:swift_linker_inputs",
         swift_tools = swift_tools,
         default_unsupported_features = ["swift._supports_const_gather_protocols_list"],
         exec_os = exec_os,
