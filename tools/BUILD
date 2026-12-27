@@ -121,6 +121,20 @@ py_binary(
     visibility = ["//visibility:public"],
 )
 
+py_library(
+    name = "provisioning_profile_tool_lib",
+    srcs = ["provisioning_profile_tool.py"],
+    imports = ["."],
+)
+
+py_binary(
+    name = "provisioning_profile_tool",
+    srcs = ["provisioning_profile_tool.py"],
+    legacy_create_init = 0,
+    main = "provisioning_profile_tool.py",
+    visibility = ["//visibility:public"],
+)
+
 py_binary(
     name = "tool_check",
     srcs = ["tool_check.py"],
@@ -130,5 +144,6 @@ py_binary(
         ":codesigningtool_lib",
         ":environment_plist_lib",
         ":plist_compiler_lib",
+        ":provisioning_profile_tool_lib",
     ],
 )

@@ -26,7 +26,7 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.15`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.16`.
 - `OpenAppleMacrosServer` is consumed prebuilt by default; it can also be
   built from release-pinned source archives (`patches/open_apple_macros/` +
   `swift_toolchain/open_apple_macros/`) by selecting
@@ -60,10 +60,13 @@ Known gaps:
   docstring, so there is nothing to wire there.
 - Code signing runs through `//tools:codesigningtool`, an adapter over
   rules_apple_codesign's portable `rcodesign` backend on every host,
-  including macOS: ad-hoc and PKCS#12 certificate signing work. rules_apple
-  embeds the provisioning profile, but no identity is derived from it; a
-  profile/identity without a configured certificate falls back to ad-hoc with
-  a warning. App groups are not supported.
+  including macOS: ad-hoc and PKCS#12 certificate signing work. Provisioning
+  profile metadata/entitlements are extracted by
+  `//tools:provisioning_profile_tool`, a pure-Python CMS SignedData DER
+  parser (no `security`/`openssl`). rules_apple embeds the provisioning
+  profile, but no identity is derived from it; a profile/identity without a
+  configured certificate falls back to ad-hoc with a warning. App groups are
+  not supported.
 - iOS simulator, tvOS, watchOS, visionOS and Catalyst are not supported.
 - Asset identifier hash is unknown (a placeholder is used consistently).
 - The Swift toolchain relies on the worker userland for libgcc_s, libstdc++,

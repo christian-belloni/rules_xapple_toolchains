@@ -477,6 +477,9 @@ and additions, minor releases may break the 0.x API (announced in
     in-place CLI and copies the signed result back.
   - `environment_plist_tool`: generates the bundle environment plist from the
     platform/SDK version instead of shelling out to `xcrun`/`xcodebuild`.
+  - `provisioning_profile_tool`: extracts the embedded plist from a
+    provisioning profile with a pure-Python CMS SignedData DER parser instead
+    of macOS `security cms` or `openssl`.
 - The cc toolchain comes from hermetic-llvm (hermetic clang, `ld64.lld` and
   an SDK sysroot); Swift uses rules_swift, or for Linux execution the
   vendored rules_applecross rule reading an Xcode-shaped tree assembled from

@@ -2,6 +2,18 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.16 (2026-12-27)
+- Provisioning-profile extraction now uses the hermetic
+  `//tools:provisioning_profile_tool` instead of rules_apple's tool that shells
+  out to macOS `security cms` or `openssl`. It parses raw XML profiles and
+  CMS SignedData DER (including BER indefinite lengths and constructed OCTET
+  STRING chunks) in pure Python.
+- Removed the remaining `__BAZEL_XCODE_DEVELOPER_DIR__` linker placeholder from
+  the vendored Swift toolchain. Linker flags now use the staged developer
+  directory, stage the referenced Swift runtime/back-deployment linker inputs,
+  and only emit directories that actually contain staged inputs, eliminating
+  missing-directory linker warnings.
+
 ## 0.1.15 (2026-12-27)
 - `OpenAppleMacrosServer` can now be built from source with Bazel in addition
   to the prebuilt release. Select it with

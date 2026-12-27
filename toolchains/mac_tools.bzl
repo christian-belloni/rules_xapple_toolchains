@@ -35,6 +35,7 @@ def _xapple_mac_tools_toolchain_impl(ctx):
     overrides = {
         "codesigningtool": ctx.attr.codesigningtool.files_to_run,
         "environment_plist_tool": ctx.attr.environment_plist_tool.files_to_run,
+        "provisioning_profile_tool": ctx.attr.provisioning_profile_tool.files_to_run,
         # xctoolrunner dispatches the Xcode tools: it accepts the "actool"
         # and "ibtool" subcommands and [ABSOLUTE] path prefixes, and reports
         # other Xcode tools as unavailable until they are implemented.
@@ -72,6 +73,11 @@ xapple_mac_tools_toolchain = rule(
             cfg = "exec",
             executable = True,
             default = Label("//tools:environment_plist"),
+        ),
+        "provisioning_profile_tool": attr.label(
+            cfg = "exec",
+            executable = True,
+            default = Label("//tools:provisioning_profile_tool"),
         ),
         "ibtool_device_table": attr.label(
             allow_single_file = True,
