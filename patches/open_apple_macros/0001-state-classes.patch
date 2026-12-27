@@ -1,0 +1,94 @@
+diff --git a/IntegrationTests/SwiftUI/State-class.swift b/IntegrationTests/SwiftUI/State-class.swift
+new file mode 100644
+index 0000000..5628f6a
+--- /dev/null
++++ b/IntegrationTests/SwiftUI/State-class.swift
+@@ -0,0 +1,14 @@
++import SwiftUI
++
++class StateClassPropertied {
++  @State var showToast: Bool = false
++  @State private var isEnabled: Bool = false
++}
++
++class StateClassTypedOnly {
++  @State var value: Bool
++
++  init(value: Bool) {
++    self.value = value
++  }
++}
+diff --git a/Sources/SwiftUIMacros/StateMacro.swift b/Sources/SwiftUIMacros/StateMacro.swift
+index 571fcaa..95ba7eb 100644
+--- a/Sources/SwiftUIMacros/StateMacro.swift
++++ b/Sources/SwiftUIMacros/StateMacro.swift
+@@ -16,6 +16,8 @@ struct StateMacro: PeerMacro, AccessorMacro {
+         let name = identifier.trimmed.text
+         let type = binding.typeAnnotation?.type.trimmed.description
+         let isPrivate = variable.modifiers.contains { $0.name.tokenKind == .keyword(.private) }
++        let isClass = isClassMember(context)
++        let storagePrivacy = isClass ? "" : "private "
+         let projectedModifier = variable.modifiers.first.map { "\($0.name.trimmed) " } ?? ""
+         let explicitValue = binding.initializer?.value.trimmed.description ?? node.stateValueArgument
+         let value = explicitValue
+@@ -24,7 +26,7 @@ struct StateMacro: PeerMacro, AccessorMacro {
+         guard let value else {
+             guard let type else { return [] }
+             return [
+-                "private var _\(raw: name): SwiftUICore.State<\(raw: type)>",
++                "\(raw: storagePrivacy)var _\(raw: name): SwiftUICore.State<\(raw: type)>",
+                 """
+                 \(raw: projectedModifier)var $\(raw: name): SwiftUICore.Binding<\(raw: type)> {
+                     _\(raw: name).projectedValue
+@@ -38,7 +40,7 @@ struct StateMacro: PeerMacro, AccessorMacro {
+ 
+         if !isPrivate {
+             return [
+-                "private var _\(raw: name) = \(raw: state)",
++                "\(raw: storagePrivacy)var _\(raw: name) = \(raw: state)",
+                 """
+                 @SwiftUICore._PropertyWrapperProjectedValue
+                 \(raw: projectedModifier)var $\(raw: name) = \(raw: state).projectedValue
+@@ -66,8 +68,8 @@ struct StateMacro: PeerMacro, AccessorMacro {
+         let stateExpression = ExprSyntax("\(raw: state)")
+ 
+         return [
+-            "private var __\(raw: name) = \(raw: storage)",
+-            "@SwiftUICore._StatePropertyWrapperStorage(initialValue: \"\(raw: initialStoredNameEncoded)\")\nprivate var _\(raw: name): SwiftUICore.State<_>! = SwiftUICore._stateNil(of: {\n        \(stateExpression)\n    })",
++            "\(raw: storagePrivacy)var __\(raw: name) = \(raw: storage)",
++            "@SwiftUICore._StatePropertyWrapperStorage(initialValue: \"\(raw: initialStoredNameEncoded)\")\n\(raw: storagePrivacy)var _\(raw: name): SwiftUICore.State<_>! = SwiftUICore._stateNil(of: {\n        \(stateExpression)\n    })",
+             """
+             @SwiftUICore._StateProjectedValue
+             private var $\(raw: name) = \(raw: state).projectedValue
+@@ -108,7 +110,8 @@ struct StateMacro: PeerMacro, AccessorMacro {
+             )
+         }
+         accessors.append("get { \(raw: storage).wrappedValue }")
+-        accessors.append("nonmutating set { \(raw: storage).wrappedValue = newValue }")
++        let setter = isClassMember(context) ? "set" : "nonmutating set"
++        accessors.append("\(raw: setter) { \(raw: storage).wrappedValue = newValue }")
+         return accessors
+     }
+ }
+@@ -190,6 +193,21 @@ struct StateInitialStoredValueMacro: AccessorMacro {
+     }
+ }
+ 
++private func isClassMember(_ context: some MacroExpansionContext) -> Bool {
++    for node in context.lexicalContext {
++        if node.as(ClassDeclSyntax.self) != nil {
++            return true
++        }
++        if node.as(StructDeclSyntax.self) != nil
++            || node.as(EnumDeclSyntax.self) != nil
++            || node.as(ActorDeclSyntax.self) != nil
++            || node.as(ExtensionDeclSyntax.self) != nil {
++            return false
++        }
++    }
++    return false
++}
++
+ private func statePropertyName(_ declaration: some DeclSyntaxProtocol) -> String? {
+     guard let variable = declaration.as(VariableDeclSyntax.self),
+           let identifier = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self)?.identifier else {

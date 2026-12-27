@@ -1,0 +1,201 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_swift//swift:swift.bzl", "swift_library")
+
+package(default_visibility = ["//visibility:public"])
+
+cc_library(
+    name = "_SwiftSyntaxCShims",
+    srcs = glob(["Sources/_SwiftSyntaxCShims/*.c"]),
+    hdrs = glob(["Sources/_SwiftSyntaxCShims/include/*.h"]),
+    aspect_hints = ["@rules_swift//swift:auto_module"],
+    includes = ["Sources/_SwiftSyntaxCShims/include"],
+)
+
+[
+    swift_library(
+        name = name,
+        srcs = glob(["Sources/VersionMarkerModules/{}/**/*.swift".format(name)]),
+        module_name = name,
+        package_name = "swift_syntax",
+    )
+    for name in [
+        "SwiftSyntax509",
+        "SwiftSyntax510",
+        "SwiftSyntax600",
+        "SwiftSyntax601",
+        "SwiftSyntax602",
+        "SwiftSyntax603",
+        "SwiftSyntax604",
+    ]
+]
+
+swift_library(
+    name = "SwiftSyntax",
+    srcs = glob(
+        ["Sources/SwiftSyntax/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftSyntax",
+    package_name = "swift_syntax",
+    deps = [
+        ":_SwiftSyntaxCShims",
+        ":SwiftSyntax509",
+        ":SwiftSyntax510",
+        ":SwiftSyntax600",
+        ":SwiftSyntax601",
+        ":SwiftSyntax602",
+        ":SwiftSyntax603",
+        ":SwiftSyntax604",
+    ],
+)
+
+swift_library(
+    name = "SwiftBasicFormat",
+    srcs = glob(
+        ["Sources/SwiftBasicFormat/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftBasicFormat",
+    package_name = "swift_syntax",
+    deps = [":SwiftSyntax"],
+)
+
+swift_library(
+    name = "SwiftDiagnostics",
+    srcs = glob(
+        ["Sources/SwiftDiagnostics/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftDiagnostics",
+    package_name = "swift_syntax",
+    deps = [":SwiftSyntax"],
+)
+
+swift_library(
+    name = "SwiftParser",
+    srcs = glob(
+        ["Sources/SwiftParser/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftParser",
+    package_name = "swift_syntax",
+    deps = [":SwiftSyntax"],
+)
+
+swift_library(
+    name = "SwiftOperators",
+    srcs = glob(
+        ["Sources/SwiftOperators/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftOperators",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftDiagnostics",
+        ":SwiftParser",
+        ":SwiftSyntax",
+    ],
+)
+
+swift_library(
+    name = "SwiftParserDiagnostics",
+    srcs = glob(
+        ["Sources/SwiftParserDiagnostics/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftParserDiagnostics",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftBasicFormat",
+        ":SwiftDiagnostics",
+        ":SwiftParser",
+        ":SwiftSyntax",
+    ],
+)
+
+swift_library(
+    name = "SwiftSyntaxBuilder",
+    srcs = glob(
+        ["Sources/SwiftSyntaxBuilder/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftSyntaxBuilder",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftBasicFormat",
+        ":SwiftDiagnostics",
+        ":SwiftParser",
+        ":SwiftParserDiagnostics",
+        ":SwiftSyntax",
+    ],
+)
+
+swift_library(
+    name = "SwiftIfConfig",
+    srcs = glob(
+        ["Sources/SwiftIfConfig/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftIfConfig",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftDiagnostics",
+        ":SwiftOperators",
+        ":SwiftParser",
+        ":SwiftSyntax",
+        ":SwiftSyntaxBuilder",
+    ],
+)
+
+swift_library(
+    name = "SwiftSyntaxMacros",
+    srcs = glob(
+        ["Sources/SwiftSyntaxMacros/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftSyntaxMacros",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftDiagnostics",
+        ":SwiftIfConfig",
+        ":SwiftParser",
+        ":SwiftSyntax",
+        ":SwiftSyntaxBuilder",
+    ],
+)
+
+swift_library(
+    name = "SwiftSyntaxMacroExpansion",
+    srcs = glob(
+        ["Sources/SwiftSyntaxMacroExpansion/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftSyntaxMacroExpansion",
+    package_name = "swift_syntax",
+    deps = [
+        ":SwiftDiagnostics",
+        ":SwiftOperators",
+        ":SwiftSyntax",
+        ":SwiftSyntaxBuilder",
+        ":SwiftSyntaxMacros",
+    ],
+)
+
+swift_library(
+    name = "SwiftCompilerPluginMessageHandling",
+    srcs = glob(
+        ["Sources/SwiftCompilerPluginMessageHandling/**/*.swift"],
+        exclude = ["**/*.docc/**"],
+    ),
+    module_name = "SwiftCompilerPluginMessageHandling",
+    package_name = "swift_syntax",
+    deps = [
+        ":_SwiftSyntaxCShims",
+        ":SwiftDiagnostics",
+        ":SwiftOperators",
+        ":SwiftParser",
+        ":SwiftSyntax",
+        ":SwiftSyntaxMacroExpansion",
+        ":SwiftSyntaxMacros",
+    ],
+)

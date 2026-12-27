@@ -1,0 +1,4 @@
+exports_files([
+    "open_apple_macros.BUILD.bazel",
+    "swift_syntax.BUILD.bazel",
+])

@@ -1,9 +1,66 @@
 --- a/swift/toolchains/swift_toolchain.bzl
 +++ b/swift/toolchains/swift_toolchain.bzl
-@@ -751,6 +751,30 @@
-         target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or target_system_name),
+@@ -54,6 +54,7 @@
+     "SWIFT_FEATURE_INCREMENTAL_FILE_HASHING",
+     "SWIFT_FEATURE_INDEX_STORE_COMPRESS",
+     "SWIFT_FEATURE_MODULE_MAP_HOME_IS_CWD",
++    "SWIFT_FEATURE_NO_EMBED_DEBUG_MODULE",
+     "SWIFT_FEATURE_STATIC_STDLIB",
+     "SWIFT_FEATURE_USE_AUTOLINK_EXTRACT",
+     "SWIFT_FEATURE_USE_C_MODULES",
+@@ -475,6 +476,10 @@
+         "-ldl",
+         "-static-libgcc",
+     ]
++    if "--sysroot=/dev/null" in _c_compile_args(ctx, cc_toolchain):
++        # Hermetic cc toolchains provide the C++ runtime and CRT objects
++        # themselves; the host libstdc++/GCC flags do not exist there.
++        universal_linkopts = []
+ 
+     dynamic_platform_lib_dir = "{toolchain_root}/lib/swift/{os}".format(
+         os = os,
+@@ -636,6 +641,16 @@
+     """
+     return struct(
+         linkopts = ["/ALTERNATENAME:main={}".format(entry_point_name)],
++    )
++
++def _macos_entry_point_linkopts_provider(*, entry_point_name):
++    """Returns linkopts to customize the entry point of a binary on macOS.
++
++    ld64 uses `-e` and an underscore-prefixed symbol name rather than GNU
++    ld's `--defsym`.
++    """
++    return struct(
++        linkopts = ["-Wl,-e,_{}".format(entry_point_name)],
      )
  
+ def _parse_target_system_name(*, arch, os, target_system_name):
+@@ -723,14 +738,17 @@
+             if idx != -1:
+                 return f.path[:idx] + "/sysroot"
+     if cc_toolchain.sysroot:
+-        return cc_toolchain.sysroot
++        # /dev/null is a placeholder meaning "no sysroot" (used by hermetic
++        # Linux toolchains); passing it as -sdk breaks Swift's libc lookup.
++        return None if cc_toolchain.sysroot == "/dev/null" else cc_toolchain.sysroot
+ 
+     # Rules based toolchains don't set the sysroot field so we have to find
+     # it in the arguments instead.
+     sysroot_arg_prefix = "--sysroot="
+     for arg in _c_compile_args(ctx, cc_toolchain):
+         if arg.startswith(sysroot_arg_prefix):
+-            return arg[len(sysroot_arg_prefix):]
++            value = arg[len(sysroot_arg_prefix):]
++            return None if value == "/dev/null" else value
+     return None
+ 
+ def _swift_toolchain_impl(ctx):
+@@ -750,6 +768,30 @@
+     target_triple = target_triples.normalize_for_swift(
+         target_triples.parse(ctx.var.get("CC_TARGET_TRIPLE") or target_system_name),
+     )
++
 +    # Darwin targets need an explicit deployment target on the triple: the CC
 +    # toolchain triple carries no OS version, and Swift rejects the implied
 +    # minimum (e.g. macOS 10.9). The --*_minimum_os flag wins over the
@@ -27,16 +84,13 @@
 +                os = os_name + minimum_os_version,
 +                vendor = target_triple.vendor,
 +            )
-+
+ 
      if ctx.attr.os != "windows" and "clang" not in cc_toolchain.compiler and "llvm" not in cc_toolchain.compiler:
          fail("Swift requires the configured CC toolchain use clang. " +
-              "Either use the locally installed LLVM by setting `CC=clang` in your environment " +
-@@ -806,6 +830,27 @@
-         swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
-             ctx.label,
+@@ -808,6 +850,28 @@
              ctx.attr.linkopts,
-+            ctx.files.linker_inputs,
-+        )
+             ctx.files.linker_inputs,
+         )
 +    elif ctx.attr.os in ("macos", "ios"):
 +        # On Darwin the Swift runtime comes from the OS or the SDK, not from
 +        # the toolchain root. The Unix defaults below (`-lstdc++`, `-lrt`,
@@ -56,10 +110,13 @@
 +        swift_linkopts_cc_info = _swift_sdk_linkopts_cc_info(
 +            ctx.label,
 +            darwin_linkopts,
-             ctx.files.linker_inputs,
-         )
++            ctx.files.linker_inputs +
++            (ctx.attr.swift_tools[SwiftToolsInfo].additional_inputs if ctx.attr.swift_tools else []),
++        )
      else:
-@@ -826,6 +871,11 @@
+         (
+             swift_linkopts_cc_info,
+@@ -826,10 +890,18 @@
          )
  
      swiftcopts = []
@@ -69,9 +126,49 @@
 +            "{}/{}".format(toolchain_root, ctx.attr.resource_dir),
 +        ])
  
-     for arg in _c_compile_args(ctx, cc_toolchain):
+-    for arg in _c_compile_args(ctx, cc_toolchain):
++    cc_compile_args = _c_compile_args(ctx, cc_toolchain)
++    for index, arg in enumerate(cc_compile_args):
          if arg.startswith("--gcc-toolchain="):
-@@ -1098,6 +1148,12 @@
+             swiftcopts.extend(["-Xcc", arg])
++        elif arg == "-isystem" and index + 1 < len(cc_compile_args):
++            swiftcopts.extend(["-Xcc", arg, "-Xcc", cc_compile_args[index + 1]])
+ 
+     if is_exec_config(ctx):
+         swiftcopts.extend(ctx.attr._exec_copts[BuildSettingInfo].value)
+@@ -845,6 +917,9 @@
+     requested_features.extend(default_features_for_toolchain(
+         target_triple = target_triple,
+     ))
++    if ctx.attr.os == "linux":
++        # ld.lld for ELF does not accept the Mach-O `-add_ast_path` linker flag.
++        requested_features.append(SWIFT_FEATURE_NO_EMBED_DEBUG_MODULE)
+ 
+     if apple_common.dotted_version(ctx.attr.parsed_version) >= apple_common.dotted_version("6.3"):
+         requested_features.append(SWIFT_FEATURE__SUPPORTS_HERMETIC_SWIFTMODULE)
+@@ -869,7 +944,9 @@
+         swift_executable = swift_executable if not ctx.attr.swift_tools else None,
+         swift_tools = ctx.attr.swift_tools[SwiftToolsInfo] if ctx.attr.swift_tools else None,
+         toolchain_root = toolchain_root,
+-        use_autolink_extract = SWIFT_FEATURE_USE_AUTOLINK_EXTRACT in ctx.features,
++        use_autolink_extract = (
++            ctx.attr.os == "linux" or SWIFT_FEATURE_USE_AUTOLINK_EXTRACT in ctx.features
++        ),
+         use_module_wrap = SWIFT_FEATURE_USE_MODULE_WRAP in ctx.features,
+         additional_tools = additional_tools,
+         tool_executable_suffix = ctx.attr.tool_executable_suffix,
+@@ -931,7 +1008,9 @@
+         debug_outputs_provider = None,
+         developer_dirs = [],
+         entry_point_linkopts_provider = (
+-            _windows_entry_point_linkopts_provider if ctx.attr.os == "windows" else _entry_point_linkopts_provider
++            _windows_entry_point_linkopts_provider if ctx.attr.os == "windows"
++            else _macos_entry_point_linkopts_provider if ctx.attr.os == "macos"
++            else _entry_point_linkopts_provider
+         ),
+         feature_allowlists = [
+             target[SwiftFeatureAllowlistInfo]
+@@ -1098,6 +1177,12 @@
  """,
                  mandatory = False,
              ),
@@ -84,7 +181,7 @@
              "static_runtime": attr.label_list(
                  doc = """\
  Static Swift runtime archives and supporting linker files that are passed to
-@@ -1164,7 +1220,7 @@
+@@ -1164,7 +1249,7 @@
          },
      ),
      doc = "Represents a Swift compiler toolchain.",

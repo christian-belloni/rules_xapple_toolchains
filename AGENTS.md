@@ -26,7 +26,13 @@ What works:
   partial Info.plists, with structural parity to actool for client-shaped
   catalogs.
 - Prebuilt `xctoolrunner` releases are consumed through
-  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.14`.
+  `//tools:prebuilt_tools.bzl`; the latest published release is `v0.1.15`.
+- `OpenAppleMacrosServer` is consumed prebuilt by default; it can also be
+  built from release-pinned source archives (`patches/open_apple_macros/` +
+  `swift_toolchain/open_apple_macros/`) by selecting
+  `--//swift_toolchain:open_apple_macros_backend=source` with the matching
+  host config (`--config=open_apple_macros_source_macos`,
+  `_linux_x86_64` or `_linux_aarch64`).
 
 Known gaps:
 

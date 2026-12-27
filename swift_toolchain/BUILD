@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load("@rules_swift//swift:swift.bzl", "swift_library")
 load("@rules_swift//swift/toolchains:swift_toolchain.bzl", "swift_toolchain")
 load("@rules_swift//swift/toolchains:swift_tools.bzl", "swift_tools")
@@ -303,7 +304,7 @@ macos_application(
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "darwin_arm64",
     exec_cpu = "aarch64",
     exec_os = "macos",
@@ -316,7 +317,7 @@ xapple_swift_toolchain(
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored_linux",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "darwin_arm64",
     exec_cpu = "x86_64",
     exec_os = "linux",
@@ -328,7 +329,7 @@ xapple_swift_toolchain(
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "ios_arm64",
     exec_cpu = "aarch64",
     exec_os = "macos",
@@ -341,7 +342,7 @@ xapple_swift_toolchain(
 xapple_swift_toolchain(
     name = "macos_swift_toolchain_vendored_linux_aarch64",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "darwin_arm64",
     exec_cpu = "aarch64",
     exec_os = "linux",
@@ -353,7 +354,7 @@ xapple_swift_toolchain(
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored_linux_aarch64",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "ios_arm64",
     exec_cpu = "aarch64",
     exec_os = "linux",
@@ -365,11 +366,133 @@ xapple_swift_toolchain(
 xapple_swift_toolchain(
     name = "ios_swift_toolchain_vendored_linux",
     macro_plugin_markers = [":open_apple_macros_plugins"],
-    macro_plugin_server = "@open_apple_macros//:OpenAppleMacrosServer",
+    macro_plugin_server = ":open_apple_macros_server",
     cpu = "ios_arm64",
     exec_cpu = "x86_64",
     exec_os = "linux",
     stage_repo = "@xcode_stage_ios",
     swift_tools = ":linux_swift_tools_ios_x86_64",
     target_os = "ios",
+)
+
+# Selects whether the macro plugin server is the prebuilt release or built
+# from source (xtool-org/OpenAppleMacros v1.5.0 + our patch).
+string_flag(
+    name = "open_apple_macros_backend",
+    build_setting_default = "prebuilt",
+    values = [
+        "prebuilt",
+        "source",
+    ],
+)
+
+config_setting(
+    name = "open_apple_macros_from_source",
+    flag_values = {
+        ":open_apple_macros_backend": "source",
+    },
+)
+
+alias(
+    name = "open_apple_macros_server",
+    actual = select({
+        ":open_apple_macros_from_source": "@open_apple_macros_src//:OpenAppleMacrosServer",
+        "//conditions:default": "@open_apple_macros//:OpenAppleMacrosServer",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+# Host Swift toolchains used only to compile OpenAppleMacrosServer from source.
+# They are restricted to the custom host execution platforms below, so they do
+# not compete with the Apple target toolchains for normal builds.
+constraint_setting(name = "open_apple_macros_host")
+
+constraint_value(
+    name = "open_apple_macros_source_build",
+    constraint_setting = ":open_apple_macros_host",
+)
+
+[
+    platform(
+        name = "host_platform_" + suffix,
+        constraint_values = constraints + [":open_apple_macros_source_build"],
+    )
+    for suffix, constraints in [
+        ("linux_aarch64", ["@platforms//os:linux", "@platforms//cpu:aarch64"]),
+        ("linux_x86_64", ["@platforms//os:linux", "@platforms//cpu:x86_64"]),
+        ("macos_aarch64", ["@platforms//os:macos", "@platforms//cpu:aarch64"]),
+    ]
+]
+
+swift_toolchain(
+    name = "host_swift_linux_aarch64_toolchain",
+    arch = "aarch64",
+    os = "linux",
+    parsed_version = "6.4.2",
+    swift_tools = ":linux_swift_tools_ios",
+    version_file = "@swift_sdk_version//:version.txt",
+)
+
+toolchain(
+    name = "host_swift_linux_aarch64",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:aarch64",
+        ":open_apple_macros_source_build",
+    ],
+    toolchain = ":host_swift_linux_aarch64_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+swift_toolchain(
+    name = "host_swift_linux_x86_64_toolchain",
+    arch = "x86_64",
+    os = "linux",
+    parsed_version = "6.4.2",
+    swift_tools = ":linux_swift_tools_ios_x86_64",
+    version_file = "@swift_sdk_version//:version.txt",
+)
+
+toolchain(
+    name = "host_swift_linux_x86_64",
+    exec_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+        ":open_apple_macros_source_build",
+    ],
+    toolchain = ":host_swift_linux_x86_64_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
+)
+
+swift_toolchain(
+    name = "host_swift_macos_aarch64_toolchain",
+    arch = "aarch64",
+    minimum_os_version = "14.0",
+    os = "macos",
+    parsed_version = "6.4.2",
+    swift_tools = ":darwin_swift_tools",
+    version_file = "@swift_sdk_version//:version.txt",
+)
+
+toolchain(
+    name = "host_swift_macos_aarch64",
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+    ],
+    target_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+        ":open_apple_macros_source_build",
+    ],
+    toolchain = ":host_swift_macos_aarch64_toolchain",
+    toolchain_type = "@rules_swift//toolchains:toolchain_type",
 )

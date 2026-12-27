@@ -1,6 +1,6 @@
 module(
     name = "rules_xapple_toolchains",
-    version = "0.1.14",
+    version = "0.1.15",
     # The public API is declared in docs/api-stability.md. Bump only for
     # breaking changes that cannot be expressed as a version change.
     compatibility_level = 1,
@@ -55,6 +55,9 @@ register_toolchains("//swift_toolchain:ios_swift_darwin")
 register_toolchains("//swift_toolchain:macos_swift_darwin")
 register_toolchains("//swift_toolchain:ios_swift_x86_64")
 register_toolchains("//swift_toolchain:macos_swift_x86_64")
+register_toolchains("//swift_toolchain:host_swift_linux_aarch64")
+register_toolchains("//swift_toolchain:host_swift_linux_x86_64")
+register_toolchains("//swift_toolchain:host_swift_macos_aarch64")
 register_toolchains("//toolchains/test:all")
 
 # Rust tools in //tools, built hermetically with rules_rs.
@@ -72,7 +75,7 @@ register_toolchains("@xapple_rust_toolchains//...")
 prebuilt = use_extension("//tools:prebuilt_tools.bzl", "prebuilt_tools")
 prebuilt.tool(
     name = "xapple_tools",
-    version = "0.1.14",
+    version = "0.1.15",
     tool = "xctoolrunner",
     # Bump together with the version: the released archives are immutable.
     sha256s = {
@@ -93,9 +96,9 @@ use_repo(prebuilt, "xapple_tools")
 # Clean-room implementations of Apple's Swift macro plugins (SwiftUI's
 # @State, ...). The Swift toolchain delegates macro expansion to this server
 # on every executor (static Linux executables, macOS binaries).
-# The Linux archives are published by xtool-org/OpenAppleMacros; the macOS
-# archives are built from the same v1.5.0 source and attached to this
-# repository's open-apple-macros-v1.5.0 release.
+# Built from xtool-org/OpenAppleMacros v1.5.0 plus the @State-in-classes fix
+# (patches/open_apple_macros/0001-state-classes.patch) and attached to this
+# repository's open-apple-macros-v1.5.1 release.
 prebuilt.tool(
     name = "open_apple_macros",
     artifact = "OpenAppleMacrosServer",
@@ -107,19 +110,43 @@ prebuilt.tool(
         "x86_64-unknown-linux-musl",
     ],
     urls = {
-        "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-aarch64-apple-darwin.tar.gz",
-        "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
-        "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-x86_64-apple-darwin.tar.gz",
-        "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz",
+        "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-aarch64-apple-darwin.tar.gz",
+        "aarch64-unknown-linux-musl": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-aarch64-unknown-linux-musl.tar.gz",
+        "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-x86_64-apple-darwin.tar.gz",
+        "x86_64-unknown-linux-musl": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-x86_64-unknown-linux-musl.tar.gz",
     },
     sha256s = {
-        "aarch64-apple-darwin": "59a26539c46396f83ad1e6957b42cc0f13c7bd84037583629c14c172b053f55e",
-        "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
-        "x86_64-apple-darwin": "d02ac87c530b63408816f6ceae7e82c1ee5af460a30dd86dff7803b689859d86",
-        "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5",
+        "aarch64-apple-darwin": "61ecafbaa885fa2c193394ad1dd026bc17c556911fae416b3c1dbc96e68ee90e",
+        "aarch64-unknown-linux-musl": "6fff63eccab3a725f35573d623790c06d8cf2bf23c2e3f4725eb674d7ad92bda",
+        "x86_64-apple-darwin": "35be5eb02d9b1dfac3a735200930a9ec91ec57462c768ecff6a076cb4bc81cf4",
+        "x86_64-unknown-linux-musl": "1632a8e6b56bc01764cf25a4bee67f850a4dcd5df59cd0b50a8af75850ce1d97",
     },
 )
 use_repo(prebuilt, "open_apple_macros")
+
+# Source build of OpenAppleMacrosServer (selected with
+# --//swift_toolchain:open_apple_macros_backend=source). The upstream source is
+# taken from release archives (never a commit or branch), pinned by SHA-256,
+# and our patch is applied the same way as the patched rulesets.
+_http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+
+_http_archive(
+    name = "swift_syntax_src",
+    build_file = "//swift_toolchain/open_apple_macros:swift_syntax.BUILD.bazel",
+    sha256 = "a2968b85f4fbac228bfbbab7122ea69154d326cbf666e0bce6d8e9050f39a19d",
+    strip_prefix = "swift-syntax-604.0.0",
+    urls = ["https://github.com/swiftlang/swift-syntax/archive/refs/tags/604.0.0.tar.gz"],
+)
+
+_http_archive(
+    name = "open_apple_macros_src",
+    build_file = "//swift_toolchain/open_apple_macros:open_apple_macros.BUILD.bazel",
+    patch_strip = 1,
+    patches = ["//patches/open_apple_macros:0001-state-classes.patch"],
+    sha256 = "1f5c8544a4eb4605e0347b456ca2c12a7d1432d4384b9897a8f8024dbedc3726",
+    strip_prefix = "OpenAppleMacros-1.5.0",
+    urls = ["https://github.com/xtool-org/OpenAppleMacros/archive/refs/tags/v1.5.0.tar.gz"],
+)
 
 # Hermetic AWS CLI for //tools:sdk_upload.
 aws = use_extension("@rules_aws//aws:extensions.bzl", "aws")

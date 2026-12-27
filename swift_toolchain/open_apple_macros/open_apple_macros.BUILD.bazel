@@ -1,0 +1,94 @@
+load("@rules_swift//swift:swift.bzl", "swift_binary", "swift_library")
+
+package(default_visibility = ["//visibility:public"])
+
+swift_library(
+    name = "OpenAppleMacrosBase",
+    srcs = glob(["Sources/OpenAppleMacrosBase/**/*.swift"]),
+    module_name = "OpenAppleMacrosBase",
+    package_name = "openapplemacros",
+    deps = [
+        "@swift_syntax_src//:SwiftCompilerPluginMessageHandling",
+        "@swift_syntax_src//:SwiftSyntax",
+        "@swift_syntax_src//:SwiftSyntaxMacros",
+    ],
+)
+
+swift_library(
+    name = "FoundationMacros",
+    srcs = glob(["Sources/FoundationMacros/**/*.swift"]),
+    defines = ["FOUNDATION_FRAMEWORK"],
+    module_name = "FoundationMacros",
+    package_name = "openapplemacros",
+    deps = [
+        ":OpenAppleMacrosBase",
+        "@swift_syntax_src//:SwiftDiagnostics",
+        "@swift_syntax_src//:SwiftIfConfig",
+        "@swift_syntax_src//:SwiftSyntaxBuilder",
+    ],
+)
+
+swift_library(
+    name = "FoundationModelsMacros",
+    srcs = glob(["Sources/FoundationModelsMacros/**/*.swift"]),
+    module_name = "FoundationModelsMacros",
+    package_name = "openapplemacros",
+    deps = [
+        ":OpenAppleMacrosBase",
+        "@swift_syntax_src//:SwiftDiagnostics",
+    ],
+)
+
+swift_library(
+    name = "PreviewsMacros",
+    srcs = glob(["Sources/PreviewsMacros/**/*.swift"]),
+    module_name = "PreviewsMacros",
+    package_name = "openapplemacros",
+    deps = [":OpenAppleMacrosBase"],
+)
+
+swift_library(
+    name = "SwiftDataMacros",
+    srcs = glob(["Sources/SwiftDataMacros/**/*.swift"]),
+    module_name = "SwiftDataMacros",
+    package_name = "openapplemacros",
+    deps = [
+        ":OpenAppleMacrosBase",
+        "@swift_syntax_src//:SwiftDiagnostics",
+    ],
+)
+
+swift_library(
+    name = "SwiftUIMacros",
+    srcs = glob(["Sources/SwiftUIMacros/**/*.swift"]),
+    module_name = "SwiftUIMacros",
+    package_name = "openapplemacros",
+    deps = [
+        ":OpenAppleMacrosBase",
+        "@swift_syntax_src//:SwiftDiagnostics",
+    ],
+)
+
+swift_library(
+    name = "OpenAppleMacrosKit",
+    srcs = glob(["Sources/OpenAppleMacrosKit/**/*.swift"]),
+    module_name = "OpenAppleMacrosKit",
+    package_name = "openapplemacros",
+    deps = [
+        ":FoundationMacros",
+        ":FoundationModelsMacros",
+        ":OpenAppleMacrosBase",
+        ":PreviewsMacros",
+        ":SwiftDataMacros",
+        ":SwiftUIMacros",
+        "@swift_syntax_src//:SwiftCompilerPluginMessageHandling",
+    ],
+)
+
+swift_binary(
+    name = "OpenAppleMacrosServer",
+    srcs = glob(["Sources/OpenAppleMacrosServer/**/*.swift"]),
+    module_name = "OpenAppleMacrosServer",
+    package_name = "openapplemacros",
+    deps = [":OpenAppleMacrosKit"],
+)

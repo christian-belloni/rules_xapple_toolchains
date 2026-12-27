@@ -36,6 +36,10 @@ DEFAULT_URL_TEMPLATE = (
     "releases/download/{tag}/{file}"
 )
 
+# Modules whose patches are applied by source repository rules inside
+# rules_xapple_toolchains rather than as BCR module overrides.
+SOURCE_PATCHED_MODULES = {"open_apple_macros"}
+
 
 def module_version(module_file, name):
     pattern = re.compile(
@@ -155,6 +159,9 @@ def main():
 
     blocks = []
     for name in names:
+        if name in SOURCE_PATCHED_MODULES:
+            print("skipping %s (patched by a source repository rule)" % name, file=sys.stderr)
+            continue
         version = module_version(args.module_file, name)
         if not version:
             sys.exit("%s is patched but has no bazel_dep in %s" % (name, args.module_file))

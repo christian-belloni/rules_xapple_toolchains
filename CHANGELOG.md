@@ -2,6 +2,26 @@
 
 Notable changes per release; the GitHub releases carry the full notes.
 
+## 0.1.15 (2026-12-27)
+- `OpenAppleMacrosServer` can now be built from source with Bazel in addition
+  to the prebuilt release. Select it with
+  `--//swift_toolchain:open_apple_macros_backend=source` (or the host configs
+  `open_apple_macros_source_macos`, `open_apple_macros_source_linux_x86_64`,
+  `open_apple_macros_source_linux_aarch64`). The source comes from the
+  OpenAppleMacros `v1.5.0` and swift-syntax `604.0.0` release archives, pinned
+  by SHA-256, with `patches/open_apple_macros/0001-state-classes.patch` applied
+  and Bazel BUILD definitions under `swift_toolchain/open_apple_macros/`.
+- Added host Swift toolchains (`host_swift_macos_aarch64`,
+  `host_swift_linux_x86_64`, `host_swift_linux_aarch64`) scoped to dedicated
+  execution platforms for compiling the macro server. The rules_swift patch now
+  supports macOS entry-point linking, ignores the hermetic `/dev/null` sysroot
+  placeholder, forwards cc include paths to ClangImporter, disables Mach-O AST
+  embedding on ELF, and enables ELF autolink extraction.
+- Fixed `@State` expansion inside Swift classes: the synthesized setter is
+  `set` (not the invalid `nonmutating set`) and backing `_`/`__` storage is not
+  marked `private`, matching Apple's expansion. Prebuilt macro server assets
+  are refreshed to v1.5.1 (`open-apple-macros-v1.5.1`).
+
 ## 0.1.14 (2026-12-27)
 - `xcode_stage_ios` now reads the Xcode Swift resource directory (including
   per-platform prebuilt Swift modules) from the shared macOS SDK archive

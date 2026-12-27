@@ -132,6 +132,46 @@ Requirements and notes:
   repository rules run there.
 - The iOS target uses the same mechanism with an `iPhoneOS` stage.
 
+### OpenAppleMacrosServer: prebuilt or from source
+
+SwiftUI and Foundation macros are expanded by `OpenAppleMacrosServer`.
+By default the prebuilt release archives are downloaded (`open_apple_macros`
+in `MODULE.bazel`).
+To build the server from source with Bazel instead, enable the source
+backend and the config matching the execution host:
+
+```sh
+# macOS execution host
+bazel build --config=macos \
+  --config=open_apple_macros_source_macos \
+  //my/swift:target
+
+# NativeLink x86_64 Linux execution host
+bazel build --config=macos --config=nativelink \
+  --config=open_apple_macros_source_linux_x86_64 \
+  //my/swift:target
+```
+
+Also available: `open_apple_macros_source_linux_aarch64`.
+The direct flag is
+`--//swift_toolchain:open_apple_macros_backend=source` (or
+`--@rules_xapple_toolchains//swift_toolchain:open_apple_macros_backend=source`
+from a consumer).
+
+When building from source:
+
+- The upstream sources are fetched from release archives, never a commit or
+  branch: `OpenAppleMacros` `v1.5.0` and `swift-syntax` `604.0.0`, both pinned
+  by SHA-256 in `MODULE.bazel`.
+- `patches/open_apple_macros/0001-state-classes.patch` fixes `@State` inside
+  classes (rules_apple-style patch applied to the release source).
+- `swift_toolchain/open_apple_macros/open_apple_macros.BUILD.bazel` and
+  `swift_syntax.BUILD.bazel` define the Bazel targets for the two source
+  repositories.
+- The host Swift toolchains in `swift_toolchain/BUILD` compile the server;
+  they are scoped to the dedicated `host_platform_*` execution platforms so
+  they never compete with the Apple target Swift toolchains.
+
 ## The SDK tarball (the only Mac-only step)
 
 The SDKs are packaged by the `@rules_xapple_toolchains//tools:package_sdks`
@@ -465,8 +505,12 @@ Patches are applied with `single_version_override` and are listed in
 | `rules_apple` | `0010-tree-artifacts-default.patch` | default Apple bundle rules to tree artifacts instead of archives |
 | `rules_apple` | `0011-hermetic-plist-compiler.patch` | compile `.plist`/`.strings` resources with the hermetic `//tools:plist_compiler` instead of host `plutil` |
 | `rules_python` | `0001-no-env-interpreter.patch` | invoke the Python interpreter directly; minimal action runtimes have no `env` dispatch |
-| `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, resource directory, deployment target on the triple, Xcode SDK triple fallback |
+| `rules_swift` | `0001-darwin-support.patch` | Darwin linkopts, staged standard library, resource directory, deployment target on the triple, Xcode SDK triple fallback, host Swift builds with the hermetic cc toolchain |
 | `rules_swift` | `0002-macro-expansion-keep-file.patch` | actiond drops empty tree artifacts; keep a marker in the macro-expansion output |
+
+OpenAppleMacros source builds additionally apply
+`patches/open_apple_macros/0001-state-classes.patch` to the OpenAppleMacros
+v1.5.0 release source.
 
 ## Testing
 

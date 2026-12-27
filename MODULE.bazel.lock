@@ -258,7 +258,7 @@
     "//tools:prebuilt_tools.bzl%prebuilt_tools": {
       "general": {
         "bzlTransitiveDigest": "6vLvMTSQOBlxIg7YG2alH8twpSWeeMU66g1RZWqt8lQ=",
-        "usagesDigest": "JyI0zmfKK0iTiqfSWTuOjC5CRz3xgvrfrE3Essp9e+c=",
+        "usagesDigest": "MMv57Y8MHr5sY/wpug3k5TVuN8T6hN1CxIVKu9+FRUY=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "xapple_tools": {
@@ -266,7 +266,7 @@
             "attributes": {
               "artifact": "",
               "tool": "xctoolrunner",
-              "version": "0.1.14",
+              "version": "0.1.15",
               "triples": [
                 "aarch64-apple-darwin",
                 "x86_64-apple-darwin",
@@ -296,17 +296,17 @@
                 "x86_64-unknown-linux-musl"
               ],
               "urls": {
-                "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-aarch64-apple-darwin.tar.gz",
-                "aarch64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-aarch64.tar.gz",
-                "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.0/OpenAppleMacrosServer-1.5.0-x86_64-apple-darwin.tar.gz",
-                "x86_64-unknown-linux-musl": "https://github.com/xtool-org/OpenAppleMacros/releases/download/v1.5.0/OpenAppleMacrosServer-x86_64.tar.gz"
+                "aarch64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-aarch64-apple-darwin.tar.gz",
+                "aarch64-unknown-linux-musl": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-aarch64-unknown-linux-musl.tar.gz",
+                "x86_64-apple-darwin": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-x86_64-apple-darwin.tar.gz",
+                "x86_64-unknown-linux-musl": "https://github.com/christian-belloni/rules_xapple_toolchains/releases/download/open-apple-macros-v1.5.1/OpenAppleMacrosServer-1.5.1-x86_64-unknown-linux-musl.tar.gz"
               },
               "url_template": "",
               "sha256s": {
-                "aarch64-apple-darwin": "59a26539c46396f83ad1e6957b42cc0f13c7bd84037583629c14c172b053f55e",
-                "aarch64-unknown-linux-musl": "1b700f0c2cc3fdc0c58ee62f756b27579bf5cd2928f11abcb3440aeded189de0",
-                "x86_64-apple-darwin": "d02ac87c530b63408816f6ceae7e82c1ee5af460a30dd86dff7803b689859d86",
-                "x86_64-unknown-linux-musl": "7df29da96778330189ff7ac984269db98f094b0d2d1741ab60a0af2da0f679f5"
+                "aarch64-apple-darwin": "61ecafbaa885fa2c193394ad1dd026bc17c556911fae416b3c1dbc96e68ee90e",
+                "aarch64-unknown-linux-musl": "6fff63eccab3a725f35573d623790c06d8cf2bf23c2e3f4725eb674d7ad92bda",
+                "x86_64-apple-darwin": "35be5eb02d9b1dfac3a735200930a9ec91ec57462c768ecff6a076cb4bc81cf4",
+                "x86_64-unknown-linux-musl": "1632a8e6b56bc01764cf25a4bee67f850a4dcd5df59cd0b50a8af75850ce1d97"
               }
             }
           }
@@ -407,7 +407,7 @@
     "@@rules_aws+//aws:extensions.bzl%aws": {
       "general": {
         "bzlTransitiveDigest": "nBFIs5atchliyCQ24plNkRFYxWFsw4btX4zJh0W6Z3A=",
-        "usagesDigest": "kKUyTDdeRGAwCiykaYVhtcHRMz/IuXpFFDekY4f2l5c=",
+        "usagesDigest": "/Cj6CVYA9HeCAitnBsQ8prR6x0JqO0ZReByAAKFAjDk=",
         "recordedInputs": [
           "REPO_MAPPING:rules_aws+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:rules_aws+,bazel_tools bazel_tools"
